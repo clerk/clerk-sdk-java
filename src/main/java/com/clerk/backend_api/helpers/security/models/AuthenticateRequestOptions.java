@@ -31,8 +31,12 @@ public final class AuthenticateRequestOptions {
      *
      * @param secretKey         The Clerk secret key from the API Keys page in the
      *                          Clerk Dashboard. (Optional)
-     * @param jwtKey            PEM Public String used to verify the session token
-     *                          in a networkless manner. (Optional)
+     * @param jwtKey            PEM Public String (RSA, or EC P-256) used to verify
+     *                          the session token in a networkless manner. If it
+     *                          cannot verify the token's algorithm (e.g. an RSA
+     *                          key and an ES256 token) and a secret key is also
+     *                          set, the signing key is fetched from the JWKS
+     *                          instead. (Optional)
      * @param audience          An audience to verify against. (Optional)
      * @param authorizedParties An allowlist of origins to verify against.
      *                          (Optional)
@@ -147,6 +151,25 @@ public final class AuthenticateRequestOptions {
             Builder builder = new Builder();
             builder.machineSecretKey = Optional.of(machineSecretKey);
             return builder;
+        }
+
+        /**
+         * Sets the secret key, e.g. alongside a jwtKey so tokens the jwtKey cannot
+         * verify (a different algorithm) are verified against the JWKS instead.
+         */
+        public Builder secretKey(String secretKey) {
+            Utils.checkNotNull(secretKey, "secretKey");
+            this.secretKey = Optional.of(secretKey);
+            return this;
+        }
+
+        /**
+         * Sets the PEM public key (RSA, or EC P-256) used for networkless verification.
+         */
+        public Builder jwtKey(String jwtKey) {
+            Utils.checkNotNull(jwtKey, "jwtKey");
+            this.jwtKey = Optional.of(jwtKey);
+            return this;
         }
 
         public Builder audience(String audience) {
