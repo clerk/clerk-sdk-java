@@ -16,6 +16,8 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.PrematureJwtException;
 import io.jsonwebtoken.impl.DefaultClaims;
 import io.jsonwebtoken.impl.security.ConstantKeyLocator;
+import io.jsonwebtoken.security.SecureDigestAlgorithm;
+import io.jsonwebtoken.security.SignatureAlgorithm;
 
 import java.io.IOException;
 import java.math.BigInteger;
@@ -23,10 +25,18 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.security.Key;
+import java.security.AlgorithmParameters;
 import java.security.KeyFactory;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.PublicKey;
+import java.security.interfaces.ECPublicKey;
+import java.security.interfaces.RSAPublicKey;
+import java.security.spec.ECFieldFp;
+import java.security.spec.ECGenParameterSpec;
+import java.security.spec.ECParameterSpec;
+import java.security.spec.ECPoint;
+import java.security.spec.ECPublicKeySpec;
 import java.security.spec.RSAPublicKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
@@ -35,10 +45,24 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Logger;
 
 public class JwtSessionTokenVerifier {
 
-    private static final Cache jwkCache = new Cache();
+    /**
+     * JWKS cache. Each entry holds the full {@code keys} array of one JWKS, scoped by
+     * the configuration used to fetch it (see {@link #jwksCacheKey}).
+     */
+    private static final Cache jwksCache = new Cache();
+
+    private static final Logger LOGGER = Logger.getLogger(JwtSessionTokenVerifier.class.getName());
+    private static final AtomicBoolean PEM_FALLBACK_WARNED = new AtomicBoolean(false);
+
+    private static final String ES256 = "ES256";
+    private static final Set<String> RSA_ALGORITHMS = Set.of("RS256", "RS384", "RS512");
+    private static final int P256_COORDINATE_LENGTH = 32;
 
     /**
      * Verifies a Clerk-generated token signature. Networkless if the options.jwtKey
@@ -56,11 +80,35 @@ public class JwtSessionTokenVerifier {
      */
     public static TokenVerificationResponse<Claims> verify(String token, VerifyTokenOptions options) throws TokenVerificationException {
 
-        Key key;
+        PublicKey key;
+        String alg;
         if (options.jwtKey().isPresent()) {
-            key = getLocalJwtKey(options.jwtKey().get());
+            PublicKey localKey = getLocalJwtKey(options.jwtKey().get());
+            if (token == null || token.isEmpty()) {
+                // keep the networkless path's existing behaviour (previously thrown by the JJWT parser)
+                throw new IllegalArgumentException("JWT String cannot be null or empty.");
+            }
+            JsonNode header = parseHeader(token);
+            alg = parseAlg(header);
+            if (isKeyCompatibleWithAlgorithm(localKey, alg)) {
+                // A compatible pinned key is authoritative: a signature failure never falls back to JWKS.
+                key = localKey;
+            } else if (options.secretKey().isPresent()) {
+                // The pinned key cannot verify this algorithm (e.g. an RSA PEM and an ES256 token),
+                // so resolve the signing key from JWKS by kid instead.
+                if (PEM_FALLBACK_WARNED.compareAndSet(false, true)) {
+                    LOGGER.warning("Clerk: the configured jwtKey cannot verify " + alg
+                            + " session tokens; falling back to JWKS. Update jwtKey to the current"
+                            + " JWT public key from the Clerk Dashboard.");
+                }
+                key = getRemoteJwtKey(parseKid(header), alg, options);
+            } else {
+                throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
+            }
         } else if (options.secretKey().isPresent()) {
-            key = getRemoteJwtKey(token, options);
+            JsonNode header = parseHeader(token);
+            alg = parseAlg(header);
+            key = getRemoteJwtKey(parseKid(header), alg, options);
         } else {
             throw new TokenVerificationException(TokenVerificationErrorReason.SECRET_KEY_MISSING);
         }
@@ -69,6 +117,14 @@ public class JwtSessionTokenVerifier {
                 .parser() //
                 .clockSkewSeconds(options.clockSkewInMs() / 1000) //
                 .keyLocator(new ConstantKeyLocator(key, null));
+
+        // Only accept the algorithm already checked against the key above.
+        SignatureAlgorithm expected = signatureAlgorithm(alg);
+        for (SecureDigestAlgorithm<?, ?> supported : Jwts.SIG.get().values()) {
+            if (!supported.getId().equals(expected.getId())) {
+                builder.sig().remove(supported);
+            }
+        }
 
         options.audience().ifPresent(builder::requireAudience);
 
@@ -170,135 +226,281 @@ public class JwtSessionTokenVerifier {
     }
 
     /**
-     * Converts a RSA PEM formatted public key to a Key object
+     * Converts a PEM formatted SPKI public key (RSA or EC P-256) to a PublicKey
      * that can be used for networkless verification.
      *
      * @param jwtKey The PEM formatted public key.
-     * @return The RSA public key
+     * @return The RSA or EC public key.
      * @throws TokenVerificationException if the public key could not be resolved.
      */
-    private static Key getLocalJwtKey(String jwtKey) throws TokenVerificationException {
+    private static PublicKey getLocalJwtKey(String jwtKey) throws TokenVerificationException {
 
         String pemContent = jwtKey.replace("-----BEGIN PUBLIC KEY-----", "")
                 .replace("-----END PUBLIC KEY-----", "")
                 .replaceAll("\\s", "");
 
+        byte[] decodedKey;
         try {
-            byte[] decodedKey = Base64.getDecoder().decode(pemContent);
-            X509EncodedKeySpec keySpec = new X509EncodedKeySpec(decodedKey);
-            KeyFactory kf = KeyFactory.getInstance("RSA");
-            return kf.generatePublic(keySpec);
-        } catch (Exception e) {
+            decodedKey = Base64.getDecoder().decode(pemContent);
+        } catch (IllegalArgumentException e) {
             throw new TokenVerificationException(TokenVerificationErrorReason.JWK_LOCAL_INVALID, e);
         }
+
+        Exception lastError = null;
+        for (String keyAlgorithm : new String[] {"RSA", "EC"}) {
+            try {
+                return KeyFactory.getInstance(keyAlgorithm).generatePublic(new X509EncodedKeySpec(decodedKey));
+            } catch (Exception e) {
+                lastError = e;
+            }
+        }
+        throw new TokenVerificationException(TokenVerificationErrorReason.JWK_LOCAL_INVALID, lastError);
     }
 
     /**
-     * Retrieves the RSA public key used to sign the token from Clerk's Backend API.
+     * Retrieves the public key used to sign the token from Clerk's Backend API.
      * <p>
-     * First the key identifier (kid) is parsed from the token header.
-     * Then the public key is retrieved from Clerk's JWKS by looking for a matching
-     * kid.
+     * The key is looked up by kid in the cached JWKS for this configuration. If the
+     * kid is not there (or nothing is cached), the JWKS is fetched once, bypassing the
+     * cache, and the cached set is replaced with the fetched one.
      *
-     * @param token   The token to parse.
+     * @param kid     The key identifier from the token header.
+     * @param alg     The algorithm from the token header.
      * @param options The options used for token verification.
-     * @return The RSA public key.
+     * @return The public key, checked to be compatible with {@code alg}.
      * @throws TokenVerificationException if the public key could not be resolved.
      */
-    private static Key getRemoteJwtKey(String token, VerifyTokenOptions options) throws TokenVerificationException {
-        String kid = parseKid(token);
+    private static PublicKey getRemoteJwtKey(String kid, String alg, VerifyTokenOptions options)
+            throws TokenVerificationException {
 
+        JsonNode jwk;
         if (options.skipJwksCache()) {
-            // Bypass cache, fetch directly from API
-            return getLocalJwtKey(fetchAndConvertJwk(kid, options));
+            // Bypass cache reads and writes, fetch directly from API
+            jwk = findJwk(fetchJwks(options), kid);
+        } else {
+            String cacheKey = jwksCacheKey(options);
+            jwk = findJwk(readCachedJwks(cacheKey), kid);
+            if (jwk == null) {
+                // Unknown kid (or cold cache): refetch once and replace the cached set,
+                // so keys removed from the JWKS stop being trusted.
+                JsonNode keys = fetchJwks(options);
+                jwksCache.set(cacheKey, keys.toString());
+                jwk = findJwk(keys, kid);
+            }
         }
 
-        // Use cache-aside pattern: check cache, populate if missing
-        String pem = jwkCache.getOrCompute(jwkCacheKey(kid, options), () -> fetchAndConvertJwk(kid, options));
-        return getLocalJwtKey(pem);
+        if (jwk == null) {
+            throw new TokenVerificationException(TokenVerificationErrorReason.JWK_KID_MISMATCH);
+        }
+
+        PublicKey key = jwkToPublicKey(jwk);
+        if (!isKeyCompatibleWithAlgorithm(key, alg) || !jwkAllowsAlgorithm(jwk, alg)) {
+            throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
+        }
+        return key;
     }
 
-    private static String jwkCacheKey(String kid, VerifyTokenOptions options) {
+    /** A JWK that declares an {@code alg} only verifies tokens signed with that algorithm. */
+    private static boolean jwkAllowsAlgorithm(JsonNode jwk, String alg) {
+        JsonNode jwkAlg = jwk.get("alg");
+        return jwkAlg == null || jwkAlg.isNull() || alg.equals(jwkAlg.asText());
+    }
+
+    private static JsonNode readCachedJwks(String cacheKey) {
+        String cached = jwksCache.get(cacheKey);
+        if (cached == null) {
+            return null;
+        }
+        try {
+            return new ObjectMapper().readTree(cached);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static JsonNode findJwk(JsonNode keys, String kid) {
+        if (keys == null || !keys.isArray()) {
+            return null;
+        }
+        for (JsonNode node : keys) {
+            JsonNode nodeKid = node.get("kid");
+            if (nodeKid != null && nodeKid.isTextual() && kid.equals(nodeKid.asText())) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    private static String jwksCacheKey(VerifyTokenOptions options) {
         try {
             byte[] scope = new ObjectMapper().writeValueAsBytes(List.of(
                 options.apiUrl(), options.apiVersion(), options.secretKey().orElseThrow()));
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(scope);
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest) + ":" + kid;
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
         } catch (IOException | NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Unable to create JWK cache key", e);
+            throw new IllegalStateException("Unable to create JWKS cache key", e);
         }
     }
 
     /**
-     * Fetches the JWK for the given kid from Clerk's Backend API and converts it to PEM format.
+     * Converts a JWK (RSA, or EC on P-256) to a PublicKey.
      *
-     * @param kid     The key identifier to fetch.
-     * @param options The options used for token verification.
-     * @return The public key in PEM format.
-     * @throws TokenVerificationException if the key cannot be fetched.
+     * @param jwk The JWK JSON node.
+     * @return The public key.
+     * @throws TokenVerificationException if the JWK is malformed or of an unsupported type.
      */
-    private static String fetchAndConvertJwk(String kid, VerifyTokenOptions options) throws TokenVerificationException {
+    private static PublicKey jwkToPublicKey(JsonNode jwk) throws TokenVerificationException {
         try {
-            for (JsonNode node : fetchJwks(options)) {
-                if (kid.equals(node.get("kid").asText())) {
-                    KeyFactory kf = KeyFactory.getInstance("RSA");
-                    BigInteger n = new BigInteger(1, Base64.getUrlDecoder().decode(node.get("n").asText()));
-                    BigInteger e = new BigInteger(1, Base64.getUrlDecoder().decode(node.get("e").asText()));
-                    Key key = kf.generatePublic(new RSAPublicKeySpec(n, e));
-                    return keyToPem(key);
+            String kty = jwk.path("kty").asText();
+            if ("RSA".equals(kty)) {
+                BigInteger n = new BigInteger(1, Base64.getUrlDecoder().decode(jwk.get("n").asText()));
+                BigInteger e = new BigInteger(1, Base64.getUrlDecoder().decode(jwk.get("e").asText()));
+                return KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(n, e));
+            }
+            if ("EC".equals(kty) && "P-256".equals(jwk.path("crv").asText())) {
+                byte[] x = Base64.getUrlDecoder().decode(jwk.get("x").asText());
+                byte[] y = Base64.getUrlDecoder().decode(jwk.get("y").asText());
+                if (x.length != P256_COORDINATE_LENGTH || y.length != P256_COORDINATE_LENGTH) {
+                    throw new TokenVerificationException(TokenVerificationErrorReason.JWK_FAILED_TO_RESOLVE);
                 }
+                ECParameterSpec p256 = P256.SPEC;
+                ECPoint point = new ECPoint(new BigInteger(1, x), new BigInteger(1, y));
+                if (!isOnCurve(point, p256)) {
+                    throw new TokenVerificationException(TokenVerificationErrorReason.JWK_FAILED_TO_RESOLVE);
+                }
+                return KeyFactory.getInstance("EC").generatePublic(new ECPublicKeySpec(point, p256));
             }
         } catch (TokenVerificationException e) {
-            // Re-throw TokenVerificationException as-is to preserve the original error reason
             throw e;
         } catch (Exception e) {
             throw new TokenVerificationException(TokenVerificationErrorReason.JWK_FAILED_TO_RESOLVE, e);
         }
-        throw new TokenVerificationException(TokenVerificationErrorReason.JWK_KID_MISMATCH);
+        throw new TokenVerificationException(TokenVerificationErrorReason.JWK_FAILED_TO_RESOLVE);
     }
 
     /**
-     * Converts a Key to PEM format.
-     *
-     * @param key The key to convert.
-     * @return The PEM formatted key.
+     * Whether {@code key} can verify a token signed with {@code alg}. RS256/RS384/RS512
+     * need an RSA key; ES256 needs an EC key on P-256. An RSA key never verifies ES256
+     * and an EC key never verifies RS*.
      */
-    private static String keyToPem(Key key) {
-        byte[] encoded = key.getEncoded();
-        String base64 = Base64.getEncoder().encodeToString(encoded);
-        return "-----BEGIN PUBLIC KEY-----\n" + base64 + "\n-----END PUBLIC KEY-----";
+    private static boolean isKeyCompatibleWithAlgorithm(PublicKey key, String alg) {
+        if (RSA_ALGORITHMS.contains(alg)) {
+            return key instanceof RSAPublicKey;
+        }
+        if (ES256.equals(alg)) {
+            return key instanceof ECPublicKey && isP256(((ECPublicKey) key).getParams());
+        }
+        return false;
+    }
+
+    private static SignatureAlgorithm signatureAlgorithm(String alg) {
+        switch (alg) {
+            case "RS256":
+                return Jwts.SIG.RS256;
+            case "RS384":
+                return Jwts.SIG.RS384;
+            case "RS512":
+                return Jwts.SIG.RS512;
+            case ES256:
+                return Jwts.SIG.ES256;
+            default:
+                throw new IllegalArgumentException("Unsupported algorithm");
+        }
+    }
+
+    private static boolean isP256(ECParameterSpec params) {
+        ECParameterSpec p256 = P256.SPEC;
+        return params != null
+                && p256.getCurve().equals(params.getCurve())
+                && p256.getGenerator().equals(params.getGenerator())
+                && p256.getOrder().equals(params.getOrder())
+                && p256.getCofactor() == params.getCofactor();
+    }
+
+    private static boolean isOnCurve(ECPoint point, ECParameterSpec params) {
+        BigInteger p = ((ECFieldFp) params.getCurve().getField()).getP();
+        BigInteger x = point.getAffineX();
+        BigInteger y = point.getAffineY();
+        if (x.signum() < 0 || x.compareTo(p) >= 0 || y.signum() < 0 || y.compareTo(p) >= 0) {
+            return false;
+        }
+        BigInteger lhs = y.modPow(BigInteger.TWO, p);
+        BigInteger rhs = x.pow(3)
+                .add(params.getCurve().getA().multiply(x))
+                .add(params.getCurve().getB())
+                .mod(p);
+        return lhs.equals(rhs);
+    }
+
+    /** Lazily resolved P-256 (secp256r1) domain parameters. */
+    private static final class P256 {
+        static final ECParameterSpec SPEC = load();
+
+        private static ECParameterSpec load() {
+            try {
+                AlgorithmParameters params = AlgorithmParameters.getInstance("EC");
+                params.init(new ECGenParameterSpec("secp256r1"));
+                return params.getParameterSpec(ECParameterSpec.class);
+            } catch (Exception e) {
+                throw new IllegalStateException("P-256 curve is not available", e);
+            }
+        }
     }
 
     /**
-     * Retrives the key identifier (kid) from the token header.
+     * Parses the token header without verifying the signature.
      *
      * @param token The token to parse.
-     * @return The key identifier (kid).
-     * @throws TokenVerificationException if the kid cannot be parsed.
+     * @return The header JSON object.
+     * @throws TokenVerificationException if the header cannot be parsed.
      */
-    private static String parseKid(String token) throws TokenVerificationException {
+    private static JsonNode parseHeader(String token) throws TokenVerificationException {
 
         // https://github.com/jwtk/jjwt/discussions/923
         // parseClaimsJwt() is deprecated since version 0.12.0 and
         // parseUnsecuredClaims()
         // does not allow to parse the token header without verifying the JWS signature.
-        // Since we are only interested in the kid, the header is parsed manually.
+        // Since we are only interested in the kid and alg, the header is parsed manually.
 
         String[] parts = token.split("\\.");
         if (parts.length != 3) {
             throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
         }
 
-        String header = new String(Base64.getUrlDecoder().decode(parts[0]));
-        ObjectMapper mapper = new ObjectMapper();
-        String kid;
         try {
-            kid = mapper.readTree(header).get("kid").asText();
-        } catch (IOException | NullPointerException e) {
+            JsonNode header = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(parts[0]));
+            if (header == null || !header.isObject()) {
+                throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
+            }
+            return header;
+        } catch (IOException | IllegalArgumentException e) {
             throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID, e);
         }
+    }
 
-        return kid;
+    /**
+     * Returns the token's alg, rejecting anything other than RS256, RS384, RS512 and ES256
+     * (including "none" and HMAC algorithms).
+     */
+    private static String parseAlg(JsonNode header) throws TokenVerificationException {
+        JsonNode alg = header.get("alg");
+        if (alg == null || !alg.isTextual()
+                || !(RSA_ALGORITHMS.contains(alg.asText()) || ES256.equals(alg.asText()))) {
+            throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
+        }
+        return alg.asText();
+    }
+
+    /**
+     * Returns the key identifier (kid) from the token header. The kid is opaque: both
+     * {@code ins_<id>} and composite {@code ins_<id>:<key id>} values are used as-is.
+     */
+    private static String parseKid(JsonNode header) throws TokenVerificationException {
+        JsonNode kid = header.get("kid");
+        if (kid == null || !kid.isTextual()) {
+            throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
+        }
+        return kid.asText();
     }
 
     /**

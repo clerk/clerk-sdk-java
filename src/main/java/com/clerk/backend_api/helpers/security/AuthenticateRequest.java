@@ -33,7 +33,8 @@ public final class AuthenticateRequest {
      * First the session token is retrieved from either the __session cookie
      * or the HTTP Authorization header.
      * Then the session token is verified: networklessly if the options.jwtKey
-     * is provided, otherwise by fetching the JWKS from Clerk's Backend API.
+     * is provided and can verify the token's algorithm, otherwise by fetching the
+     * JWKS from Clerk's Backend API (which requires options.secretKey).
      *
      * @param options The request authentication options
      * @return The request state.
@@ -103,6 +104,8 @@ public final class AuthenticateRequest {
         if (options.jwtKey().isPresent()) {
             return VerifyTokenOptions //
                     .jwtKey(options.jwtKey().get()) //
+                    // lets a jwtKey that cannot verify the token's algorithm fall back to JWKS
+                    .secretKey(options.secretKey()) //
                     .audience(options.audience()) //
                     .authorizedParties(options.authorizedParties()) //
                     .clockSkew(options.clockSkewInMs(), TimeUnit.MILLISECONDS) //
