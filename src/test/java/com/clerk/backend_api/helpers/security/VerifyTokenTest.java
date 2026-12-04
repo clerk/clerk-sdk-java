@@ -68,7 +68,7 @@ public class VerifyTokenTest {
     static void setupAll() {
         try {
             KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
-            keyPairGenerator.initialize(2048);
+            keyPairGenerator.initialize(3072);
             KeyPair keyPair = keyPairGenerator.generateKeyPair();
 
             privateKey = keyPair.getPrivate();

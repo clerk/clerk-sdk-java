@@ -9,6 +9,7 @@ import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
+import java.math.BigInteger;
 import java.net.http.HttpResponse;
 import java.security.Key;
 import java.security.KeyPair;
@@ -25,6 +26,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 
@@ -53,7 +56,7 @@ class JwtSessionTokenVerifierTest {
 
         mocks = MockitoAnnotations.openMocks(this);
         KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
-        keyPairGenerator.initialize(2048);
+        keyPairGenerator.initialize(3072);
         KeyPair keyPair = keyPairGenerator.generateKeyPair();
         privateKey = keyPair.getPrivate();
         publicKey = (RSAPublicKey) keyPair.getPublic();
@@ -489,7 +492,7 @@ class JwtSessionTokenVerifierTest {
         String kid = UUID.randomUUID().toString();
         String token = createTokenWithKid("user_123", kid);
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-        generator.initialize(2048);
+        generator.initialize(3072);
         KeyPair otherKey = generator.generateKeyPair();
         String otherToken = Jwts.builder().header().keyId(kid).and()
             .subject("user_456").expiration(Date.from(Instant.now().plus(1, ChronoUnit.HOURS)))
@@ -535,6 +538,40 @@ class JwtSessionTokenVerifierTest {
             assertEquals("user_123", JwtSessionTokenVerifier.verify(token, cached).payload().getSubject());
             assertEquals("user_123", JwtSessionTokenVerifier.verify(token, uncached).payload().getSubject());
             verify(mockHttpClient, times(3)).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+        }
+    }
+
+    // Instances sign with 2048-bit RSA keys today and are moving to 3072-bit
+    // keys, so both sizes must verify, whether the key is pinned (with or
+    // without the PEM header and footer) or fetched from the JWKS.
+    @ParameterizedTest(name = "{0}-bit RSA key")
+    @ValueSource(ints = {2048, 3072})
+    void verify_WithEachRsaKeySize_ShouldReturnClaims(int bits) throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(bits);
+        KeyPair keyPair = generator.generateKeyPair();
+        String kid = UUID.randomUUID().toString();
+        String token = Jwts.builder().header().keyId(kid).and()
+            .subject("user_123").expiration(Date.from(Instant.now().plus(1, ChronoUnit.HOURS)))
+            .signWith(keyPair.getPrivate()).compact();
+        String bareKey = Base64.getEncoder().encodeToString(keyPair.getPublic().getEncoded());
+        String pemKey = "-----BEGIN PUBLIC KEY-----\n" + bareKey + "\n-----END PUBLIC KEY-----";
+
+        // Pinned key, with and without the PEM header and footer
+        assertEquals("user_123", JwtSessionTokenVerifier.verify(token,
+            VerifyTokenOptions.jwtKey(pemKey).build()).payload().getSubject());
+        assertEquals("user_123", JwtSessionTokenVerifier.verify(token,
+            VerifyTokenOptions.jwtKey(bareKey).build()).payload().getSubject());
+
+        // Key fetched from the JWKS
+        when(mockHttpResponse.statusCode()).thenReturn(200);
+        when(mockHttpResponse.body()).thenReturn(createJwksResponse(kid, (RSAPublicKey) keyPair.getPublic()));
+        when(mockHttpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+            .thenReturn(mockHttpResponse);
+        try (MockedStatic<HttpClient> mockedHttpClient = mockStatic(HttpClient.class)) {
+            mockedHttpClient.when(HttpClient::newHttpClient).thenReturn(mockHttpClient);
+            assertEquals("user_123", JwtSessionTokenVerifier.verify(token,
+                VerifyTokenOptions.secretKey("sk_test_123").skipJwksCache(true).build()).payload().getSubject());
         }
     }
 
@@ -589,8 +626,8 @@ class JwtSessionTokenVerifierTest {
     }
 
     private String createJwksResponse(String kid, RSAPublicKey publicKey) {
-        String n = Base64.getUrlEncoder().withoutPadding().encodeToString(publicKey.getModulus().toByteArray());
-        String e = Base64.getUrlEncoder().withoutPadding().encodeToString(publicKey.getPublicExponent().toByteArray());
+        String n = base64UrlUnsigned(publicKey.getModulus());
+        String e = base64UrlUnsigned(publicKey.getPublicExponent());
 
         return String.format("{\n" +
             "  \"keys\": [\n" +
@@ -603,5 +640,16 @@ class JwtSessionTokenVerifierTest {
             "    }\n" +
             "  ]\n" +
             "}", kid, n, e);
+    }
+
+    // JWK integers are unsigned big-endian (RFC 7518), so drop the sign
+    // byte BigInteger.toByteArray adds when the top bit is set, as Clerk's
+    // JWKS does.
+    private static String base64UrlUnsigned(BigInteger value) {
+        byte[] bytes = value.toByteArray();
+        if (bytes.length > 1 && bytes[0] == 0) {
+            bytes = java.util.Arrays.copyOfRange(bytes, 1, bytes.length);
+        }
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }
