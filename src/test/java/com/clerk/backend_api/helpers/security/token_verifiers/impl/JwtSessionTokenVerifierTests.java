@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,17 +45,16 @@ import static org.mockito.Mockito.verify;
 
 class JwtSessionTokenVerifierTest {
 
-    private Key privateKey;
-    private RSAPublicKey publicKey;
-    private String pemPublicKey;
+    // Generating a 3072-bit key takes about 100 ms, so the tests share one.
+    private static Key privateKey;
+    private static RSAPublicKey publicKey;
+    private static String pemPublicKey;
     private HttpClient mockHttpClient;
     private HttpResponse<String> mockHttpResponse;
     private AutoCloseable mocks;
 
-    @BeforeEach
-    void setUp() throws Exception {
-
-        mocks = MockitoAnnotations.openMocks(this);
+    @BeforeAll
+    static void generateKey() throws Exception {
         KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
         keyPairGenerator.initialize(3072);
         KeyPair keyPair = keyPairGenerator.generateKeyPair();
@@ -64,7 +64,12 @@ class JwtSessionTokenVerifierTest {
         byte[] encoded = publicKey.getEncoded();
         String base64Encoded = Base64.getEncoder().encodeToString(encoded);
         pemPublicKey = "-----BEGIN PUBLIC KEY-----\n" + base64Encoded + "\n-----END PUBLIC KEY-----";
+    }
 
+    @BeforeEach
+    void setUp() throws Exception {
+
+        mocks = MockitoAnnotations.openMocks(this);
         mockHttpClient = mock(HttpClient.class);
         mockHttpResponse = mock(HttpResponse.class);
     }
