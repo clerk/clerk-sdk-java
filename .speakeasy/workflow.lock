@@ -1,9 +1,9 @@
-speakeasyVersion: 1.797.0
+speakeasyVersion: 1.813.4
 sources:
     clerk-java-sdk:
         sourceNamespace: clerk-java-sdk
-        sourceRevisionDigest: sha256:ec9218598a78ea67234fb0bf92b0d68146da3ea2fb7075f0ab42db482fa1d829
-        sourceBlobDigest: sha256:621774b0be158b14c14a9ec2b083d73e85e6643f81b64c9f011be27a694506eb
+        sourceRevisionDigest: sha256:9ee12f50174756e398941a1c1e9b8c8a2ffc6fff5e7f88e4288f40f809638058
+        sourceBlobDigest: sha256:1215950fa9969e7cd8c0c8f7dbc11e0f02fd56d7c81263c111cf67a5ed19aeb5
         tags:
             - latest
             - "2026-05-12"
@@ -11,10 +11,10 @@ targets:
     clerk-java:
         source: clerk-java-sdk
         sourceNamespace: clerk-java-sdk
-        sourceRevisionDigest: sha256:ec9218598a78ea67234fb0bf92b0d68146da3ea2fb7075f0ab42db482fa1d829
-        sourceBlobDigest: sha256:621774b0be158b14c14a9ec2b083d73e85e6643f81b64c9f011be27a694506eb
+        sourceRevisionDigest: sha256:9ee12f50174756e398941a1c1e9b8c8a2ffc6fff5e7f88e4288f40f809638058
+        sourceBlobDigest: sha256:1215950fa9969e7cd8c0c8f7dbc11e0f02fd56d7c81263c111cf67a5ed19aeb5
         codeSamplesNamespace: clerk-java-sdk-code-samples
-        codeSamplesRevisionDigest: sha256:cb564ae7e0be4ada9a4e8469e037ae8ee794c4b7f655a74fa2136ccbc5dad0a9
+        codeSamplesRevisionDigest: sha256:69de2b4c8463b1ac0e9584cad756c393847bf04dcb2eb5ae13bec267cfba7fcf
     my-first-target:
         source: clerk-java-sdk
         sourceNamespace: clerk-java-sdk

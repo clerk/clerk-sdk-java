@@ -14,6 +14,7 @@ import java.lang.Deprecated;
 import java.lang.Long;
 import java.lang.Override;
 import java.lang.String;
+import java.lang.SuppressWarnings;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,7 +45,11 @@ public class OAuthApplicationWithSecret {
     @JsonProperty("client_uri")
     private Optional<String> clientUri;
 
-
+    /**
+     * The URL of the application's logo. For a client identified by a Client ID Metadata Document, this is
+     * the copy of the document's `logo_uri` that Clerk imports and hosts. Clerk starts the import when the
+     * client is registered or first starts an OAuth flow, and this is null until the import finishes.
+     */
     @JsonInclude(Include.ALWAYS)
     @JsonProperty("client_image_url")
     private Optional<String> clientImageUrl;
@@ -53,6 +58,19 @@ public class OAuthApplicationWithSecret {
     @JsonProperty("dynamically_registered")
     private boolean dynamicallyRegistered;
 
+    /**
+     * True when `client_id` is the HTTPS URL of the client's Client ID Metadata Document (CIMD) rather
+     * than an identifier Clerk generated. The metadata document defines the client's redirect URIs. Clerk
+     * always makes these clients public, with PKCE and the consent screen required.
+     */
+    @JsonProperty("client_id_metadata_document")
+    private boolean clientIdMetadataDocument;
+
+
+    @JsonInclude(Include.ALWAYS)
+    @JsonProperty("client_id_metadata_document_details")
+    private Optional<? extends OAuthApplicationWithSecretClientIdMetadataDocumentDetails> clientIdMetadataDocumentDetails;
+
 
     @JsonProperty("consent_screen_enabled")
     private boolean consentScreenEnabled;
@@ -60,6 +78,20 @@ public class OAuthApplicationWithSecret {
 
     @JsonProperty("pkce_required")
     private boolean pkceRequired;
+
+    /**
+     * The active application audience URI, whose registry identity is permanently reserved to this
+     * application.
+     */
+    @JsonInclude(Include.ALWAYS)
+    @JsonProperty("audience_uri")
+    private Optional<String> audienceUri;
+
+    /**
+     * Whether this confidential application accepts token exchanges from its active audience.
+     */
+    @JsonProperty("token_exchange_enabled")
+    private boolean tokenExchangeEnabled;
 
 
     @JsonProperty("device_authorization_grant_enabled")
@@ -138,8 +170,12 @@ public class OAuthApplicationWithSecret {
             @JsonProperty("client_uri") Optional<String> clientUri,
             @JsonProperty("client_image_url") Optional<String> clientImageUrl,
             @JsonProperty("dynamically_registered") boolean dynamicallyRegistered,
+            @JsonProperty("client_id_metadata_document") boolean clientIdMetadataDocument,
+            @JsonProperty("client_id_metadata_document_details") Optional<? extends OAuthApplicationWithSecretClientIdMetadataDocumentDetails> clientIdMetadataDocumentDetails,
             @JsonProperty("consent_screen_enabled") boolean consentScreenEnabled,
             @JsonProperty("pkce_required") boolean pkceRequired,
+            @JsonProperty("audience_uri") Optional<String> audienceUri,
+            @JsonProperty("token_exchange_enabled") boolean tokenExchangeEnabled,
             @JsonProperty("device_authorization_grant_enabled") boolean deviceAuthorizationGrantEnabled,
             @JsonProperty("public") boolean public_,
             @JsonProperty("scopes") String scopes,
@@ -161,8 +197,12 @@ public class OAuthApplicationWithSecret {
         Utils.checkNotNull(clientUri, "clientUri");
         Utils.checkNotNull(clientImageUrl, "clientImageUrl");
         Utils.checkNotNull(dynamicallyRegistered, "dynamicallyRegistered");
+        Utils.checkNotNull(clientIdMetadataDocument, "clientIdMetadataDocument");
+        Utils.checkNotNull(clientIdMetadataDocumentDetails, "clientIdMetadataDocumentDetails");
         Utils.checkNotNull(consentScreenEnabled, "consentScreenEnabled");
         Utils.checkNotNull(pkceRequired, "pkceRequired");
+        Utils.checkNotNull(audienceUri, "audienceUri");
+        Utils.checkNotNull(tokenExchangeEnabled, "tokenExchangeEnabled");
         Utils.checkNotNull(deviceAuthorizationGrantEnabled, "deviceAuthorizationGrantEnabled");
         Utils.checkNotNull(public_, "public_");
         Utils.checkNotNull(scopes, "scopes");
@@ -184,8 +224,12 @@ public class OAuthApplicationWithSecret {
         this.clientUri = clientUri;
         this.clientImageUrl = clientImageUrl;
         this.dynamicallyRegistered = dynamicallyRegistered;
+        this.clientIdMetadataDocument = clientIdMetadataDocument;
+        this.clientIdMetadataDocumentDetails = clientIdMetadataDocumentDetails;
         this.consentScreenEnabled = consentScreenEnabled;
         this.pkceRequired = pkceRequired;
+        this.audienceUri = audienceUri;
+        this.tokenExchangeEnabled = tokenExchangeEnabled;
         this.deviceAuthorizationGrantEnabled = deviceAuthorizationGrantEnabled;
         this.public_ = public_;
         this.scopes = scopes;
@@ -208,8 +252,10 @@ public class OAuthApplicationWithSecret {
             String name,
             String clientId,
             boolean dynamicallyRegistered,
+            boolean clientIdMetadataDocument,
             boolean consentScreenEnabled,
             boolean pkceRequired,
+            boolean tokenExchangeEnabled,
             boolean deviceAuthorizationGrantEnabled,
             boolean public_,
             String scopes,
@@ -224,12 +270,13 @@ public class OAuthApplicationWithSecret {
             long updatedAt) {
         this(object, id, instanceId,
             name, clientId, Optional.empty(),
-            Optional.empty(), dynamicallyRegistered, consentScreenEnabled,
-            pkceRequired, deviceAuthorizationGrantEnabled, public_,
-            scopes, redirectUris, callbackUrl,
-            authorizeUrl, tokenFetchUrl, userInfoUrl,
-            discoveryUrl, tokenIntrospectionUrl, createdAt,
-            updatedAt, Optional.empty());
+            Optional.empty(), dynamicallyRegistered, clientIdMetadataDocument,
+            Optional.empty(), consentScreenEnabled, pkceRequired,
+            Optional.empty(), tokenExchangeEnabled, deviceAuthorizationGrantEnabled,
+            public_, scopes, redirectUris,
+            callbackUrl, authorizeUrl, tokenFetchUrl,
+            userInfoUrl, discoveryUrl, tokenIntrospectionUrl,
+            createdAt, updatedAt, Optional.empty());
     }
 
     @JsonIgnore
@@ -262,6 +309,11 @@ public class OAuthApplicationWithSecret {
         return clientUri;
     }
 
+    /**
+     * The URL of the application's logo. For a client identified by a Client ID Metadata Document, this is
+     * the copy of the document's `logo_uri` that Clerk imports and hosts. Clerk starts the import when the
+     * client is registered or first starts an OAuth flow, and this is null until the import finishes.
+     */
     @JsonIgnore
     public Optional<String> clientImageUrl() {
         return clientImageUrl;
@@ -272,6 +324,22 @@ public class OAuthApplicationWithSecret {
         return dynamicallyRegistered;
     }
 
+    /**
+     * True when `client_id` is the HTTPS URL of the client's Client ID Metadata Document (CIMD) rather
+     * than an identifier Clerk generated. The metadata document defines the client's redirect URIs. Clerk
+     * always makes these clients public, with PKCE and the consent screen required.
+     */
+    @JsonIgnore
+    public boolean clientIdMetadataDocument() {
+        return clientIdMetadataDocument;
+    }
+
+    @SuppressWarnings("unchecked")
+    @JsonIgnore
+    public Optional<OAuthApplicationWithSecretClientIdMetadataDocumentDetails> clientIdMetadataDocumentDetails() {
+        return (Optional<OAuthApplicationWithSecretClientIdMetadataDocumentDetails>) clientIdMetadataDocumentDetails;
+    }
+
     @JsonIgnore
     public boolean consentScreenEnabled() {
         return consentScreenEnabled;
@@ -280,6 +348,23 @@ public class OAuthApplicationWithSecret {
     @JsonIgnore
     public boolean pkceRequired() {
         return pkceRequired;
+    }
+
+    /**
+     * The active application audience URI, whose registry identity is permanently reserved to this
+     * application.
+     */
+    @JsonIgnore
+    public Optional<String> audienceUri() {
+        return audienceUri;
+    }
+
+    /**
+     * Whether this confidential application accepts token exchanges from its active audience.
+     */
+    @JsonIgnore
+    public boolean tokenExchangeEnabled() {
+        return tokenExchangeEnabled;
     }
 
     @JsonIgnore
@@ -414,6 +499,11 @@ public class OAuthApplicationWithSecret {
         return this;
     }
 
+    /**
+     * The URL of the application's logo. For a client identified by a Client ID Metadata Document, this is
+     * the copy of the document's `logo_uri` that Clerk imports and hosts. Clerk starts the import when the
+     * client is registered or first starts an OAuth flow, and this is null until the import finishes.
+     */
     public OAuthApplicationWithSecret withClientImageUrl(String clientImageUrl) {
         Utils.checkNotNull(clientImageUrl, "clientImageUrl");
         this.clientImageUrl = Optional.ofNullable(clientImageUrl);
@@ -421,6 +511,11 @@ public class OAuthApplicationWithSecret {
     }
 
 
+    /**
+     * The URL of the application's logo. For a client identified by a Client ID Metadata Document, this is
+     * the copy of the document's `logo_uri` that Clerk imports and hosts. Clerk starts the import when the
+     * client is registered or first starts an OAuth flow, and this is null until the import finishes.
+     */
     public OAuthApplicationWithSecret withClientImageUrl(Optional<String> clientImageUrl) {
         Utils.checkNotNull(clientImageUrl, "clientImageUrl");
         this.clientImageUrl = clientImageUrl;
@@ -433,6 +528,30 @@ public class OAuthApplicationWithSecret {
         return this;
     }
 
+    /**
+     * True when `client_id` is the HTTPS URL of the client's Client ID Metadata Document (CIMD) rather
+     * than an identifier Clerk generated. The metadata document defines the client's redirect URIs. Clerk
+     * always makes these clients public, with PKCE and the consent screen required.
+     */
+    public OAuthApplicationWithSecret withClientIdMetadataDocument(boolean clientIdMetadataDocument) {
+        Utils.checkNotNull(clientIdMetadataDocument, "clientIdMetadataDocument");
+        this.clientIdMetadataDocument = clientIdMetadataDocument;
+        return this;
+    }
+
+    public OAuthApplicationWithSecret withClientIdMetadataDocumentDetails(OAuthApplicationWithSecretClientIdMetadataDocumentDetails clientIdMetadataDocumentDetails) {
+        Utils.checkNotNull(clientIdMetadataDocumentDetails, "clientIdMetadataDocumentDetails");
+        this.clientIdMetadataDocumentDetails = Optional.ofNullable(clientIdMetadataDocumentDetails);
+        return this;
+    }
+
+
+    public OAuthApplicationWithSecret withClientIdMetadataDocumentDetails(Optional<? extends OAuthApplicationWithSecretClientIdMetadataDocumentDetails> clientIdMetadataDocumentDetails) {
+        Utils.checkNotNull(clientIdMetadataDocumentDetails, "clientIdMetadataDocumentDetails");
+        this.clientIdMetadataDocumentDetails = clientIdMetadataDocumentDetails;
+        return this;
+    }
+
     public OAuthApplicationWithSecret withConsentScreenEnabled(boolean consentScreenEnabled) {
         Utils.checkNotNull(consentScreenEnabled, "consentScreenEnabled");
         this.consentScreenEnabled = consentScreenEnabled;
@@ -442,6 +561,36 @@ public class OAuthApplicationWithSecret {
     public OAuthApplicationWithSecret withPkceRequired(boolean pkceRequired) {
         Utils.checkNotNull(pkceRequired, "pkceRequired");
         this.pkceRequired = pkceRequired;
+        return this;
+    }
+
+    /**
+     * The active application audience URI, whose registry identity is permanently reserved to this
+     * application.
+     */
+    public OAuthApplicationWithSecret withAudienceUri(String audienceUri) {
+        Utils.checkNotNull(audienceUri, "audienceUri");
+        this.audienceUri = Optional.ofNullable(audienceUri);
+        return this;
+    }
+
+
+    /**
+     * The active application audience URI, whose registry identity is permanently reserved to this
+     * application.
+     */
+    public OAuthApplicationWithSecret withAudienceUri(Optional<String> audienceUri) {
+        Utils.checkNotNull(audienceUri, "audienceUri");
+        this.audienceUri = audienceUri;
+        return this;
+    }
+
+    /**
+     * Whether this confidential application accepts token exchanges from its active audience.
+     */
+    public OAuthApplicationWithSecret withTokenExchangeEnabled(boolean tokenExchangeEnabled) {
+        Utils.checkNotNull(tokenExchangeEnabled, "tokenExchangeEnabled");
+        this.tokenExchangeEnabled = tokenExchangeEnabled;
         return this;
     }
 
@@ -570,8 +719,12 @@ public class OAuthApplicationWithSecret {
             Utils.enhancedDeepEquals(this.clientUri, other.clientUri) &&
             Utils.enhancedDeepEquals(this.clientImageUrl, other.clientImageUrl) &&
             Utils.enhancedDeepEquals(this.dynamicallyRegistered, other.dynamicallyRegistered) &&
+            Utils.enhancedDeepEquals(this.clientIdMetadataDocument, other.clientIdMetadataDocument) &&
+            Utils.enhancedDeepEquals(this.clientIdMetadataDocumentDetails, other.clientIdMetadataDocumentDetails) &&
             Utils.enhancedDeepEquals(this.consentScreenEnabled, other.consentScreenEnabled) &&
             Utils.enhancedDeepEquals(this.pkceRequired, other.pkceRequired) &&
+            Utils.enhancedDeepEquals(this.audienceUri, other.audienceUri) &&
+            Utils.enhancedDeepEquals(this.tokenExchangeEnabled, other.tokenExchangeEnabled) &&
             Utils.enhancedDeepEquals(this.deviceAuthorizationGrantEnabled, other.deviceAuthorizationGrantEnabled) &&
             Utils.enhancedDeepEquals(this.public_, other.public_) &&
             Utils.enhancedDeepEquals(this.scopes, other.scopes) &&
@@ -592,12 +745,13 @@ public class OAuthApplicationWithSecret {
         return Utils.enhancedHash(
             object, id, instanceId,
             name, clientId, clientUri,
-            clientImageUrl, dynamicallyRegistered, consentScreenEnabled,
-            pkceRequired, deviceAuthorizationGrantEnabled, public_,
-            scopes, redirectUris, callbackUrl,
-            authorizeUrl, tokenFetchUrl, userInfoUrl,
-            discoveryUrl, tokenIntrospectionUrl, createdAt,
-            updatedAt, clientSecret);
+            clientImageUrl, dynamicallyRegistered, clientIdMetadataDocument,
+            clientIdMetadataDocumentDetails, consentScreenEnabled, pkceRequired,
+            audienceUri, tokenExchangeEnabled, deviceAuthorizationGrantEnabled,
+            public_, scopes, redirectUris,
+            callbackUrl, authorizeUrl, tokenFetchUrl,
+            userInfoUrl, discoveryUrl, tokenIntrospectionUrl,
+            createdAt, updatedAt, clientSecret);
     }
     
     @Override
@@ -611,8 +765,12 @@ public class OAuthApplicationWithSecret {
                 "clientUri", clientUri,
                 "clientImageUrl", clientImageUrl,
                 "dynamicallyRegistered", dynamicallyRegistered,
+                "clientIdMetadataDocument", clientIdMetadataDocument,
+                "clientIdMetadataDocumentDetails", clientIdMetadataDocumentDetails,
                 "consentScreenEnabled", consentScreenEnabled,
                 "pkceRequired", pkceRequired,
+                "audienceUri", audienceUri,
+                "tokenExchangeEnabled", tokenExchangeEnabled,
                 "deviceAuthorizationGrantEnabled", deviceAuthorizationGrantEnabled,
                 "public_", public_,
                 "scopes", scopes,
@@ -647,9 +805,17 @@ public class OAuthApplicationWithSecret {
 
         private Boolean dynamicallyRegistered;
 
+        private Boolean clientIdMetadataDocument;
+
+        private Optional<? extends OAuthApplicationWithSecretClientIdMetadataDocumentDetails> clientIdMetadataDocumentDetails = Optional.empty();
+
         private Boolean consentScreenEnabled;
 
         private Boolean pkceRequired;
+
+        private Optional<String> audienceUri = Optional.empty();
+
+        private Boolean tokenExchangeEnabled;
 
         private Boolean deviceAuthorizationGrantEnabled;
 
@@ -731,12 +897,22 @@ public class OAuthApplicationWithSecret {
         }
 
 
+        /**
+         * The URL of the application's logo. For a client identified by a Client ID Metadata Document, this is
+         * the copy of the document's `logo_uri` that Clerk imports and hosts. Clerk starts the import when the
+         * client is registered or first starts an OAuth flow, and this is null until the import finishes.
+         */
         public Builder clientImageUrl(String clientImageUrl) {
             Utils.checkNotNull(clientImageUrl, "clientImageUrl");
             this.clientImageUrl = Optional.ofNullable(clientImageUrl);
             return this;
         }
 
+        /**
+         * The URL of the application's logo. For a client identified by a Client ID Metadata Document, this is
+         * the copy of the document's `logo_uri` that Clerk imports and hosts. Clerk starts the import when the
+         * client is registered or first starts an OAuth flow, and this is null until the import finishes.
+         */
         public Builder clientImageUrl(Optional<String> clientImageUrl) {
             Utils.checkNotNull(clientImageUrl, "clientImageUrl");
             this.clientImageUrl = clientImageUrl;
@@ -751,6 +927,31 @@ public class OAuthApplicationWithSecret {
         }
 
 
+        /**
+         * True when `client_id` is the HTTPS URL of the client's Client ID Metadata Document (CIMD) rather
+         * than an identifier Clerk generated. The metadata document defines the client's redirect URIs. Clerk
+         * always makes these clients public, with PKCE and the consent screen required.
+         */
+        public Builder clientIdMetadataDocument(boolean clientIdMetadataDocument) {
+            Utils.checkNotNull(clientIdMetadataDocument, "clientIdMetadataDocument");
+            this.clientIdMetadataDocument = clientIdMetadataDocument;
+            return this;
+        }
+
+
+        public Builder clientIdMetadataDocumentDetails(OAuthApplicationWithSecretClientIdMetadataDocumentDetails clientIdMetadataDocumentDetails) {
+            Utils.checkNotNull(clientIdMetadataDocumentDetails, "clientIdMetadataDocumentDetails");
+            this.clientIdMetadataDocumentDetails = Optional.ofNullable(clientIdMetadataDocumentDetails);
+            return this;
+        }
+
+        public Builder clientIdMetadataDocumentDetails(Optional<? extends OAuthApplicationWithSecretClientIdMetadataDocumentDetails> clientIdMetadataDocumentDetails) {
+            Utils.checkNotNull(clientIdMetadataDocumentDetails, "clientIdMetadataDocumentDetails");
+            this.clientIdMetadataDocumentDetails = clientIdMetadataDocumentDetails;
+            return this;
+        }
+
+
         public Builder consentScreenEnabled(boolean consentScreenEnabled) {
             Utils.checkNotNull(consentScreenEnabled, "consentScreenEnabled");
             this.consentScreenEnabled = consentScreenEnabled;
@@ -761,6 +962,37 @@ public class OAuthApplicationWithSecret {
         public Builder pkceRequired(boolean pkceRequired) {
             Utils.checkNotNull(pkceRequired, "pkceRequired");
             this.pkceRequired = pkceRequired;
+            return this;
+        }
+
+
+        /**
+         * The active application audience URI, whose registry identity is permanently reserved to this
+         * application.
+         */
+        public Builder audienceUri(String audienceUri) {
+            Utils.checkNotNull(audienceUri, "audienceUri");
+            this.audienceUri = Optional.ofNullable(audienceUri);
+            return this;
+        }
+
+        /**
+         * The active application audience URI, whose registry identity is permanently reserved to this
+         * application.
+         */
+        public Builder audienceUri(Optional<String> audienceUri) {
+            Utils.checkNotNull(audienceUri, "audienceUri");
+            this.audienceUri = audienceUri;
+            return this;
+        }
+
+
+        /**
+         * Whether this confidential application accepts token exchanges from its active audience.
+         */
+        public Builder tokenExchangeEnabled(boolean tokenExchangeEnabled) {
+            Utils.checkNotNull(tokenExchangeEnabled, "tokenExchangeEnabled");
+            this.tokenExchangeEnabled = tokenExchangeEnabled;
             return this;
         }
 
@@ -888,12 +1120,13 @@ public class OAuthApplicationWithSecret {
             return new OAuthApplicationWithSecret(
                 object, id, instanceId,
                 name, clientId, clientUri,
-                clientImageUrl, dynamicallyRegistered, consentScreenEnabled,
-                pkceRequired, deviceAuthorizationGrantEnabled, public_,
-                scopes, redirectUris, callbackUrl,
-                authorizeUrl, tokenFetchUrl, userInfoUrl,
-                discoveryUrl, tokenIntrospectionUrl, createdAt,
-                updatedAt, clientSecret);
+                clientImageUrl, dynamicallyRegistered, clientIdMetadataDocument,
+                clientIdMetadataDocumentDetails, consentScreenEnabled, pkceRequired,
+                audienceUri, tokenExchangeEnabled, deviceAuthorizationGrantEnabled,
+                public_, scopes, redirectUris,
+                callbackUrl, authorizeUrl, tokenFetchUrl,
+                userInfoUrl, discoveryUrl, tokenIntrospectionUrl,
+                createdAt, updatedAt, clientSecret);
         }
 
     }
