@@ -135,9 +135,19 @@ public class VerifyTokenTest {
     }
 
     @Test
-    public void testAuthenticateRequestRejectsJwtTemplateCategory() {
+    public void testAuthenticateRequestAcceptsSessionCategoryInCookie() {
         RequestState state = AuthenticateRequest.authenticateRequest(
-                Map.of("Authorization", List.of("Bearer " + tokenWithCategory("cl_B7d4PD222AAA"))),
+                Map.of("Cookie", List.of("__session=" + tokenWithCategory(SESSION_TOKEN_CATEGORY))),
+                AuthenticateRequestOptions.jwtKey(jwtKey).build());
+        assertTrue(state.isSignedIn());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"cl_B7d4PD222AAA", "cl_B7d4PD333AAA", "cl_B7d4PD444AAA"})
+    public void testAuthenticateRequestRejectsNonSessionCategory(String category) {
+        RequestState state = AuthenticateRequest.authenticateRequest(
+                Map.of("Authorization", List.of("Bearer " + tokenWithCategory(category))),
                 AuthenticateRequestOptions.jwtKey(jwtKey).build());
         assertTrue(state.isSignedOut());
         assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, state.reason().get());

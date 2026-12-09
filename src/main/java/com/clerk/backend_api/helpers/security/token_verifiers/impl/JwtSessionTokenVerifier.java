@@ -142,19 +142,6 @@ public class JwtSessionTokenVerifier {
         return new TokenVerificationResponse<>(updatedClaims);
     }
 
-    public static boolean hasSessionTokenCategory(String token) {
-        String[] parts = token.split("\\.");
-        if (parts.length != 3) {
-            return false;
-        }
-        try {
-            JsonNode cat = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(parts[0])).get("cat");
-            return cat != null && SESSION_TOKEN_CATEGORY.equals(cat.textValue());
-        } catch (IOException | IllegalArgumentException e) {
-            return false;
-        }
-    }
-
     @SuppressWarnings("unchecked")
     private static List<String> computeOrgPermissions(Claims claims) {
         String featuresStr = (String) claims.get("fea");

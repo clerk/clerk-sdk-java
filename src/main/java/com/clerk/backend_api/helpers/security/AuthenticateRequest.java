@@ -8,9 +8,11 @@ import com.clerk.backend_api.helpers.security.models.TokenVerificationErrorReaso
 import com.clerk.backend_api.helpers.security.models.TokenVerificationException;
 import com.clerk.backend_api.helpers.security.models.TokenVerificationResponse;
 import com.clerk.backend_api.helpers.security.models.VerifyTokenOptions;
-import com.clerk.backend_api.helpers.security.token_verifiers.impl.JwtSessionTokenVerifier;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +26,8 @@ import static com.clerk.backend_api.helpers.security.util.TokenTypeHelper.getTok
 public final class AuthenticateRequest {
 
     private static final String SESSION_COOKIE_NAME = "__session";
+    private static final String SESSION_TOKEN_CATEGORY = "cl_B7d4PD111AAA";
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private AuthenticateRequest() {
         // prevent instantiation (this is a utility class)
@@ -57,7 +61,7 @@ public final class AuthenticateRequest {
             return RequestState.signedOut(AuthErrorReason.TOKEN_TYPE_NOT_SUPPORTED);
         }
 
-        if (tokenType == TokenType.SESSION_TOKEN && !JwtSessionTokenVerifier.hasSessionTokenCategory(sessionToken)) {
+        if (tokenType == TokenType.SESSION_TOKEN && !hasSessionTokenCategory(sessionToken)) {
             return RequestState.signedOut(TokenVerificationErrorReason.TOKEN_INVALID);
         }
 
@@ -104,6 +108,19 @@ public final class AuthenticateRequest {
     }
 
 
+
+    private static boolean hasSessionTokenCategory(String token) {
+        String[] parts = token.split("\\.", -1);
+        if (parts.length != 3) {
+            return false;
+        }
+        try {
+            JsonNode header = OBJECT_MAPPER.readTree(Base64.getUrlDecoder().decode(parts[0]));
+            return header != null && SESSION_TOKEN_CATEGORY.equals(header.path("cat").textValue());
+        } catch (IOException | IllegalArgumentException e) {
+            return false;
+        }
+    }
 
     private static VerifyTokenOptions buildVerifyTokenOptions(AuthenticateRequestOptions options) {
         if (options.jwtKey().isPresent()) {

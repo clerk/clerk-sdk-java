@@ -21,10 +21,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
@@ -128,28 +129,58 @@ public class AuthenticateRequestTest {
         assertEquals(AuthErrorReason.TOKEN_TYPE_NOT_SUPPORTED, result.reason().get());
     }
 
+    static Stream<String> nonSessionTokens() {
+        return Stream.of(
+            jwtWithHeader("{\"alg\":\"RS256\"}"),
+            jwtWithHeader("{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD222AAA\"}"),
+            jwtWithHeader("{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD333AAA\"}"),
+            jwtWithHeader("{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD444AAA\"}")
+        );
+    }
+
+    static Stream<String> malformedTokens() {
+        String sessionHeader = SESSION_TOKEN.split("\\.")[0];
+        return Stream.of(
+            jwtWithHeader("[\"cl_B7d4PD111AAA\"]"),
+            jwtWithHeader("\"cl_B7d4PD111AAA\""),
+            jwtWithHeader("null"),
+            jwtWithHeader(""),
+            jwtWithHeader("{\"cat\":"),
+            jwtWithHeader("{\"cat\":1}"),
+            jwtWithHeader("{\"cat\":null}"),
+            jwtWithHeader("{\"cat\":[\"cl_B7d4PD111AAA\"]}"),
+            jwtWithHeader("{\"cat\":{\"value\":\"cl_B7d4PD111AAA\"}}"),
+            "!!!.e30.c2ln",
+            sessionHeader + ".e30",
+            sessionHeader + ".e30.c2ln.e30.c2ln",
+            SESSION_TOKEN + "."
+        );
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {
-        "{\"alg\":\"RS256\"}",
-        "{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD222AAA\"}",
-        "{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD333AAA\"}",
-        "{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD444AAA\"}",
-    })
-    public void testRejectsNonSessionCategory(String header) {
-        String token = jwtWithHeader(header);
-        when(options.acceptsToken()).thenReturn(List.of("session_token"));
+    @MethodSource("nonSessionTokens")
+    public void testRejectsNonSessionCategory(String token) {
+        assertRejectedBeforeVerification(bearer(token), "session_token");
+    }
+
+    @ParameterizedTest
+    @MethodSource("nonSessionTokens")
+    public void testRejectsNonSessionCategoryInCookie(String token) {
         Map<String, List<String>> headers = new HashMap<>();
-        headers.put("authorization", Collections.singletonList("Bearer " + token));
+        headers.put("cookie", Collections.singletonList("__session=" + token));
+        assertRejectedBeforeVerification(headers, "session_token");
+    }
 
-        try (MockedStatic<VerifyToken> mocked = mockStatic(VerifyToken.class)) {
-            mocked.when(() -> VerifyToken.verifyToken(eq(token), any())).thenReturn(mock(TokenVerificationResponse.class));
+    @ParameterizedTest
+    @MethodSource("nonSessionTokens")
+    public void testRejectsNonSessionCategoryWithAnyAcceptedTokenType(String token) {
+        assertRejectedBeforeVerification(bearer(token), "any");
+    }
 
-            RequestState result = AuthenticateRequest.authenticateRequest(headers, options);
-
-            assertTrue(result.isSignedOut());
-            assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, result.reason().get());
-            mocked.verifyNoInteractions();
-        }
+    @ParameterizedTest
+    @MethodSource("malformedTokens")
+    public void testRejectsMalformedHeader(String token) {
+        assertRejectedBeforeVerification(bearer(token), "session_token");
     }
 
     @Test
@@ -347,6 +378,26 @@ public class AuthenticateRequestTest {
             assertEquals("session-id-v2", sessionAuthObject.getSid());
             assertEquals("subject-id-v2", sessionAuthObject.getSub());
         }
+    }
+
+    private void assertRejectedBeforeVerification(Map<String, List<String>> headers, String acceptedTokenType) {
+        when(options.acceptsToken()).thenReturn(List.of(acceptedTokenType));
+
+        try (MockedStatic<VerifyToken> mocked = mockStatic(VerifyToken.class)) {
+            mocked.when(() -> VerifyToken.verifyToken(any(), any())).thenReturn(mock(TokenVerificationResponse.class));
+
+            RequestState result = AuthenticateRequest.authenticateRequest(headers, options);
+
+            assertTrue(result.isSignedOut());
+            assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, result.reason().get());
+            mocked.verifyNoInteractions();
+        }
+    }
+
+    private static Map<String, List<String>> bearer(String token) {
+        Map<String, List<String>> headers = new HashMap<>();
+        headers.put("authorization", Collections.singletonList("Bearer " + token));
+        return headers;
     }
 
     private static String jwtWithHeader(String header) {
