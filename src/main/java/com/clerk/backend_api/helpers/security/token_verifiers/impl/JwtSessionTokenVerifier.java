@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.JwtParserBuilder;
@@ -39,6 +40,9 @@ import java.util.Map;
 public class JwtSessionTokenVerifier {
 
     private static final Cache jwkCache = new Cache();
+
+    private static final String SESSION_TOKEN_CATEGORY = "cl_B7d4PD111AAA";
+    private static final String JWT_TEMPLATE_CATEGORY = "cl_B7d4PD222AAA";
 
     /**
      * Verifies a Clerk-generated token signature. Networkless if the options.jwtKey
@@ -74,7 +78,7 @@ public class JwtSessionTokenVerifier {
 
         JwtParser parser = builder.build();
 
-        Claims payload;
+        Jws<Claims> jws;
 
         try {
             // note that exp (expiration) and nbf (not before) are enforced by the parser
@@ -84,7 +88,7 @@ public class JwtSessionTokenVerifier {
             // the presence of a subject field is also enforced by the parser
             // JwtException is thrown
 
-            payload = parser.parseSignedClaims(token).getPayload();
+            jws = parser.parseSignedClaims(token);
         } catch (ExpiredJwtException e) {
             throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_EXPIRED, e);
         } catch (PrematureJwtException e) {
@@ -92,6 +96,13 @@ public class JwtSessionTokenVerifier {
         } catch (JwtException e) {
             throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID, e);
         }
+
+        Object cat = jws.getHeader().get("cat");
+        if (!SESSION_TOKEN_CATEGORY.equals(cat) && !JWT_TEMPLATE_CATEGORY.equals(cat)) {
+            throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
+        }
+
+        Claims payload = jws.getPayload();
 
         String azp = (String) payload.get("azp");
         if (azp != null && !options.authorizedParties().isEmpty()) {
@@ -129,6 +140,19 @@ public class JwtSessionTokenVerifier {
         Claims updatedClaims = new DefaultClaims(updatedClaimsMap);
 
         return new TokenVerificationResponse<>(updatedClaims);
+    }
+
+    public static boolean hasSessionTokenCategory(String token) {
+        String[] parts = token.split("\\.");
+        if (parts.length != 3) {
+            return false;
+        }
+        try {
+            JsonNode cat = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(parts[0])).get("cat");
+            return cat != null && SESSION_TOKEN_CATEGORY.equals(cat.textValue());
+        } catch (IOException | IllegalArgumentException e) {
+            return false;
+        }
     }
 
     @SuppressWarnings("unchecked")

@@ -1,12 +1,16 @@
 package com.clerk.backend_api.helpers.security;
 
+import com.clerk.backend_api.helpers.security.models.AuthenticateRequestOptions;
 import com.clerk.backend_api.helpers.security.models.MachineAuthVerificationData;
+import com.clerk.backend_api.helpers.security.models.RequestState;
 import com.clerk.backend_api.helpers.security.models.TokenVerificationErrorReason;
 import com.clerk.backend_api.helpers.security.models.TokenVerificationException;
 import com.clerk.backend_api.helpers.security.models.TokenVerificationResponse;
 import com.clerk.backend_api.helpers.security.models.VerifyTokenOptions;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.IncorrectClaimException;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.PrematureJwtException;
 import io.jsonwebtoken.UnsupportedJwtException;
@@ -21,12 +25,16 @@ import java.security.PublicKey;
 import java.util.Base64;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -43,6 +51,8 @@ import static org.mockito.Mockito.when;
 
 
 public class VerifyTokenTest {
+
+    private static final String SESSION_TOKEN_CATEGORY = "cl_B7d4PD111AAA";
 
     private static PrivateKey privateKey;  // private key used to sign JWTs
     private static String jwtKey;  // PEM formatted public key
@@ -86,7 +96,7 @@ public class VerifyTokenTest {
                 .subject("Joe") //
                 .audience().add("aud1") //
                 .and() //
-                .header().add("kid", "ins_abcdefghijklmnopqrstuvwxyz0") //
+                .header().add("kid", "ins_abcdefghijklmnopqrstuvwxyz0").add("cat", SESSION_TOKEN_CATEGORY) //
                 .and() //
                 .expiration(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1))) //
                 .notBefore(new Date(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1))) //
@@ -98,6 +108,39 @@ public class VerifyTokenTest {
     @Test
     public void testVerifiesOk() {
         assertDoesNotThrow(() -> VerifyToken.verifyToken(validToken, VerifyTokenOptions.jwtKey(jwtKey).build()));
+    }
+
+    @Test
+    public void testVerifiesJwtTemplateCategory() throws Exception {
+        TokenVerificationResponse<?> result = VerifyToken.verifyToken(tokenWithCategory("cl_B7d4PD222AAA"),
+                VerifyTokenOptions.jwtKey(jwtKey).build());
+        assertEquals("Joe", ((Claims) result.payload()).getSubject());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"cl_B7d4PD333AAA", "cl_B7d4PD444AAA", "other"})
+    public void testFailsNonSessionCategory(String category) {
+        TokenVerificationException t = assertThrows(TokenVerificationException.class,
+                () -> VerifyToken.verifyToken(tokenWithCategory(category), VerifyTokenOptions.jwtKey(jwtKey).build()));
+        assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, t.reason());
+    }
+
+    @Test
+    public void testAuthenticateRequestAcceptsSessionCategory() {
+        RequestState state = AuthenticateRequest.authenticateRequest(
+                Map.of("Authorization", List.of("Bearer " + validToken)),
+                AuthenticateRequestOptions.jwtKey(jwtKey).build());
+        assertTrue(state.isSignedIn());
+    }
+
+    @Test
+    public void testAuthenticateRequestRejectsJwtTemplateCategory() {
+        RequestState state = AuthenticateRequest.authenticateRequest(
+                Map.of("Authorization", List.of("Bearer " + tokenWithCategory("cl_B7d4PD222AAA"))),
+                AuthenticateRequestOptions.jwtKey(jwtKey).build());
+        assertTrue(state.isSignedOut());
+        assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, state.reason().get());
     }
 
     @Test
@@ -126,6 +169,7 @@ public class VerifyTokenTest {
     @Test
     public void testFailsNoSubject() {
         String token = Jwts.builder() //
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
                 .signWith(privateKey) //
                 .compact();
         TokenVerificationException t = assertThrows(TokenVerificationException.class,
@@ -142,6 +186,7 @@ public class VerifyTokenTest {
     @Test
     public void testFailsVerifyExpired() {
         String token = Jwts.builder() //
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
                 .subject("Joe") //
                 .expiration(new Date(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1))) //
                 .signWith(privateKey) //
@@ -158,6 +203,7 @@ public class VerifyTokenTest {
     @Test
     public void testVerifyDoesNotExpireWithLargeClockSkew() {
         String token = Jwts.builder() //
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
                 .subject("Joe") //
                 .expiration(new Date(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1))) //
                 .signWith(privateKey) //
@@ -171,6 +217,7 @@ public class VerifyTokenTest {
     @Test
     public void testFailsVerifyNotBefore() {
         String token = Jwts.builder() //
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
                 .subject("Joe") //
                 .notBefore(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1))) //
                 .issuedAt(new Date(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1))) //
@@ -186,6 +233,7 @@ public class VerifyTokenTest {
     @Test
     public void testFailsIssuedAt() {
         String token = Jwts.builder() //
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
                 .subject("Joe") //
                 .issuedAt(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1))) //
                 .signWith(privateKey) //
@@ -199,6 +247,7 @@ public class VerifyTokenTest {
     @Test
     public void testFailsAudience() {
         String token = Jwts.builder() //
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
                 .subject("Joe") //
                 .audience().add("aud1").add("aud2") //
                 .and() //
@@ -216,6 +265,7 @@ public class VerifyTokenTest {
     @Test
     public void testVerifiesEmptyAuthorizedParties() {
         String token = Jwts.builder() //
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
                 .subject("Joe") //
                 .claim("azp", "partyparty") //
                 .audience().add("aud1").add("aud2") //
@@ -229,6 +279,7 @@ public class VerifyTokenTest {
     @Test
     public void testVerifiesNonEmptyAuthorizedParties() {
         String token = Jwts.builder() //
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
                 .subject("Joe") //
                 .claim("azp", "partyparty") //
                 .audience().add("aud1").add("aud2") //
@@ -246,6 +297,7 @@ public class VerifyTokenTest {
     @Test
     public void testFailsAuthorizedParties() {
         String token = Jwts.builder() //
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
                 .subject("Joe") //
                 .claim("azp", "partyparty") //
                 .audience().add("aud1").add("aud2") //
@@ -609,5 +661,13 @@ public class VerifyTokenTest {
                         .build());
             });
         }
+    }
+
+    private static String tokenWithCategory(String category) {
+        JwtBuilder builder = Jwts.builder().subject("Joe").signWith(privateKey);
+        if (category != null) {
+            builder.header().add("cat", category);
+        }
+        return builder.compact();
     }
 }

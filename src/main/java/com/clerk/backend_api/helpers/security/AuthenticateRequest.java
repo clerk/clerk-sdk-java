@@ -4,9 +4,11 @@ import com.clerk.backend_api.helpers.security.models.AuthErrorReason;
 import com.clerk.backend_api.helpers.security.models.AuthenticateRequestOptions;
 import com.clerk.backend_api.helpers.security.models.RequestState;
 import com.clerk.backend_api.helpers.security.models.TokenType;
+import com.clerk.backend_api.helpers.security.models.TokenVerificationErrorReason;
 import com.clerk.backend_api.helpers.security.models.TokenVerificationException;
 import com.clerk.backend_api.helpers.security.models.TokenVerificationResponse;
 import com.clerk.backend_api.helpers.security.models.VerifyTokenOptions;
+import com.clerk.backend_api.helpers.security.token_verifiers.impl.JwtSessionTokenVerifier;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -53,6 +55,10 @@ public final class AuthenticateRequest {
 
         if (!acceptsTokens.contains(tokenType.getType()) && !acceptsTokens.contains("any")) {
             return RequestState.signedOut(AuthErrorReason.TOKEN_TYPE_NOT_SUPPORTED);
+        }
+
+        if (tokenType == TokenType.SESSION_TOKEN && !JwtSessionTokenVerifier.hasSessionTokenCategory(sessionToken)) {
+            return RequestState.signedOut(TokenVerificationErrorReason.TOKEN_INVALID);
         }
 
         VerifyTokenOptions verifyTokenOptions = buildVerifyTokenOptions(options);

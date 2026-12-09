@@ -10,9 +10,12 @@ import com.clerk.backend_api.helpers.security.models.OAuthMachineAuthObject;
 import com.clerk.backend_api.helpers.security.models.RequestState;
 import com.clerk.backend_api.helpers.security.models.SessionAuthObjectV1;
 import com.clerk.backend_api.helpers.security.models.SessionAuthObjectV2;
+import com.clerk.backend_api.helpers.security.models.TokenVerificationErrorReason;
 import com.clerk.backend_api.helpers.security.models.TokenVerificationResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +23,8 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
@@ -35,6 +40,8 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 public class AuthenticateRequestTest {
+
+    private static final String SESSION_TOKEN = jwtWithHeader("{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD111AAA\"}");
 
     @Mock
     private AuthenticateRequestOptions options;
@@ -61,17 +68,17 @@ public class AuthenticateRequestTest {
     public void testValidBearerToken() {
         Map<String, List<String>> headers = new HashMap<>();
         when(options.acceptsToken()).thenReturn(List.of("session_token"));
-        headers.put("authorization", Collections.singletonList("Bearer test-token"));
+        headers.put("authorization", Collections.singletonList("Bearer " + SESSION_TOKEN));
 
         TokenVerificationResponse<?> mockResponse = mock(TokenVerificationResponse.class);
 
         try (MockedStatic<VerifyToken> mocked = mockStatic(VerifyToken.class)) {
-            mocked.when(() -> VerifyToken.verifyToken(eq("test-token"), any())).thenReturn(mockResponse);
+            mocked.when(() -> VerifyToken.verifyToken(eq(SESSION_TOKEN), any())).thenReturn(mockResponse);
 
             RequestState result = AuthenticateRequest.authenticateRequest(headers, options);
 
             assertTrue(result.isSignedIn());
-            assertEquals("test-token", result.token().get());
+            assertEquals(SESSION_TOKEN, result.token().get());
         }
     }
 
@@ -79,17 +86,17 @@ public class AuthenticateRequestTest {
     public void testValidSessionCookie() {
         Map<String, List<String>> headers = new HashMap<>();
         when(options.acceptsToken()).thenReturn(List.of("session_token"));
-        headers.put("cookie", Collections.singletonList("__session=session-token"));
+        headers.put("cookie", Collections.singletonList("__session=" + SESSION_TOKEN));
 
         TokenVerificationResponse<?> mockResponse = mock(TokenVerificationResponse.class);
 
         try (MockedStatic<VerifyToken> mocked = mockStatic(VerifyToken.class)) {
-            mocked.when(() -> VerifyToken.verifyToken(eq("session-token"), any())).thenReturn(mockResponse);
+            mocked.when(() -> VerifyToken.verifyToken(eq(SESSION_TOKEN), any())).thenReturn(mockResponse);
 
             RequestState result = AuthenticateRequest.authenticateRequest(headers, options);
 
             assertTrue(result.isSignedIn());
-            assertEquals("session-token", result.token().get());
+            assertEquals(SESSION_TOKEN, result.token().get());
         }
     }
 
@@ -97,17 +104,17 @@ public class AuthenticateRequestTest {
     public void testValidSessionCookieWithAnyAcceptedTokenType() {
         Map<String, List<String>> headers = new HashMap<>();
         when(options.acceptsToken()).thenReturn(List.of("any"));
-        headers.put("cookie", Collections.singletonList("__session=session-token"));
+        headers.put("cookie", Collections.singletonList("__session=" + SESSION_TOKEN));
 
         TokenVerificationResponse<?> mockResponse = mock(TokenVerificationResponse.class);
 
         try (MockedStatic<VerifyToken> mocked = mockStatic(VerifyToken.class)) {
-            mocked.when(() -> VerifyToken.verifyToken(eq("session-token"), any())).thenReturn(mockResponse);
+            mocked.when(() -> VerifyToken.verifyToken(eq(SESSION_TOKEN), any())).thenReturn(mockResponse);
 
             RequestState result = AuthenticateRequest.authenticateRequest(headers, options);
 
             assertTrue(result.isSignedIn());
-            assertEquals("session-token", result.token().get());
+            assertEquals(SESSION_TOKEN, result.token().get());
         }
     }
 
@@ -121,14 +128,38 @@ public class AuthenticateRequestTest {
         assertEquals(AuthErrorReason.TOKEN_TYPE_NOT_SUPPORTED, result.reason().get());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{\"alg\":\"RS256\"}",
+        "{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD222AAA\"}",
+        "{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD333AAA\"}",
+        "{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD444AAA\"}",
+    })
+    public void testRejectsNonSessionCategory(String header) {
+        String token = jwtWithHeader(header);
+        when(options.acceptsToken()).thenReturn(List.of("session_token"));
+        Map<String, List<String>> headers = new HashMap<>();
+        headers.put("authorization", Collections.singletonList("Bearer " + token));
+
+        try (MockedStatic<VerifyToken> mocked = mockStatic(VerifyToken.class)) {
+            mocked.when(() -> VerifyToken.verifyToken(eq(token), any())).thenReturn(mock(TokenVerificationResponse.class));
+
+            RequestState result = AuthenticateRequest.authenticateRequest(headers, options);
+
+            assertTrue(result.isSignedOut());
+            assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, result.reason().get());
+            mocked.verifyNoInteractions();
+        }
+    }
+
     @Test
     public void testIOException(){
         Map<String, List<String>> headers = new HashMap<>();
         when(options.acceptsToken()).thenReturn(List.of("session_token"));
-        headers.put("authorization", Collections.singletonList("Bearer fail-token"));
+        headers.put("authorization", Collections.singletonList("Bearer " + SESSION_TOKEN));
 
         try (MockedStatic<VerifyToken> mocked = mockStatic(VerifyToken.class)) {
-            mocked.when(() -> VerifyToken.verifyToken(eq("fail-token"), any())).thenThrow(new IOException());
+            mocked.when(() -> VerifyToken.verifyToken(eq(SESSION_TOKEN), any())).thenThrow(new IOException());
 
             RequestState result = AuthenticateRequest.authenticateRequest(headers, options);
 
@@ -258,7 +289,7 @@ public class AuthenticateRequestTest {
     public void testSessionTokenV1Conversion() {
         Map<String, List<String>> headers = new HashMap<>();
         when(options.acceptsToken()).thenReturn(List.of("session_token"));
-        headers.put("authorization", Collections.singletonList("Bearer session-token-v1"));
+        headers.put("authorization", Collections.singletonList("Bearer " + SESSION_TOKEN));
 
         TokenVerificationResponse<Map<String, Object>> mockResponse = mock(TokenVerificationResponse.class);
         when(mockResponse.payload()).thenReturn(Map.of(
@@ -272,7 +303,7 @@ public class AuthenticateRequestTest {
         ));
 
         try (MockedStatic<VerifyToken> mocked = mockStatic(VerifyToken.class)) {
-            mocked.when(() -> VerifyToken.verifyToken(eq("session-token-v1"), any()))
+            mocked.when(() -> VerifyToken.verifyToken(eq(SESSION_TOKEN), any()))
                 .thenReturn(mockResponse);
             RequestState result = AuthenticateRequest.authenticateRequest(headers, options);
             assertTrue(result.isSignedIn());
@@ -289,7 +320,7 @@ public class AuthenticateRequestTest {
     public void testSessionTokenV2Conversion() {
         Map<String, List<String>> headers = new HashMap<>();
         when(options.acceptsToken()).thenReturn(List.of("session_token"));
-        headers.put("authorization", Collections.singletonList("Bearer session-token-v2"));
+        headers.put("authorization", Collections.singletonList("Bearer " + SESSION_TOKEN));
 
         TokenVerificationResponse<Map<String, Object>> mockResponse = mock(TokenVerificationResponse.class);
         when(mockResponse.payload()).thenReturn(Map.of(
@@ -305,7 +336,7 @@ public class AuthenticateRequestTest {
         ));
 
         try (MockedStatic<VerifyToken> mocked = mockStatic(VerifyToken.class)) {
-            mocked.when(() -> VerifyToken.verifyToken(eq("session-token-v2"), any()))
+            mocked.when(() -> VerifyToken.verifyToken(eq(SESSION_TOKEN), any()))
                 .thenReturn(mockResponse);
             RequestState result = AuthenticateRequest.authenticateRequest(headers, options);
             assertTrue(result.isSignedIn());
@@ -318,4 +349,8 @@ public class AuthenticateRequestTest {
         }
     }
 
+    private static String jwtWithHeader(String header) {
+        Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+        return encoder.encodeToString(header.getBytes(StandardCharsets.UTF_8)) + ".e30.c2ln";
+    }
 }
