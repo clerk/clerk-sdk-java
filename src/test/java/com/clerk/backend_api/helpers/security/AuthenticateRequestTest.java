@@ -4,6 +4,7 @@ import com.clerk.backend_api.helpers.security.models.APIKeyMachineAuthObject;
 import com.clerk.backend_api.helpers.security.models.AuthErrorReason;
 import com.clerk.backend_api.helpers.security.models.AuthObject;
 import com.clerk.backend_api.helpers.security.models.AuthenticateRequestOptions;
+import com.clerk.backend_api.helpers.security.models.ErrorReason;
 import com.clerk.backend_api.helpers.security.models.M2MMachineAuthObject;
 import com.clerk.backend_api.helpers.security.models.MachineAuthVerificationData;
 import com.clerk.backend_api.helpers.security.models.OAuthMachineAuthObject;
@@ -134,22 +135,22 @@ public class AuthenticateRequestTest {
             jwtWithHeader("{\"alg\":\"RS256\"}"),
             jwtWithHeader("{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD222AAA\"}"),
             jwtWithHeader("{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD333AAA\"}"),
-            jwtWithHeader("{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD444AAA\"}")
+            jwtWithHeader("{\"alg\":\"RS256\",\"cat\":\"cl_B7d4PD444AAA\"}"),
+            jwtWithHeader("[\"cl_B7d4PD111AAA\"]"),
+            jwtWithHeader("\"cl_B7d4PD111AAA\""),
+            jwtWithHeader("null"),
+            jwtWithHeader("{\"cat\":1}"),
+            jwtWithHeader("{\"cat\":null}"),
+            jwtWithHeader("{\"cat\":[\"cl_B7d4PD111AAA\"]}"),
+            jwtWithHeader("{\"cat\":{\"value\":\"cl_B7d4PD111AAA\"}}")
         );
     }
 
     static Stream<String> malformedTokens() {
         String sessionHeader = SESSION_TOKEN.split("\\.")[0];
         return Stream.of(
-            jwtWithHeader("[\"cl_B7d4PD111AAA\"]"),
-            jwtWithHeader("\"cl_B7d4PD111AAA\""),
-            jwtWithHeader("null"),
             jwtWithHeader(""),
             jwtWithHeader("{\"cat\":"),
-            jwtWithHeader("{\"cat\":1}"),
-            jwtWithHeader("{\"cat\":null}"),
-            jwtWithHeader("{\"cat\":[\"cl_B7d4PD111AAA\"]}"),
-            jwtWithHeader("{\"cat\":{\"value\":\"cl_B7d4PD111AAA\"}}"),
             "!!!.e30.c2ln",
             sessionHeader + ".e30",
             sessionHeader + ".e30.c2ln.e30.c2ln",
@@ -160,7 +161,7 @@ public class AuthenticateRequestTest {
     @ParameterizedTest
     @MethodSource("nonSessionTokens")
     public void testRejectsNonSessionCategory(String token) {
-        assertRejectedBeforeVerification(bearer(token), "session_token");
+        assertRejectedBeforeVerification(bearer(token), "session_token", AuthErrorReason.TOKEN_TYPE_MISMATCH);
     }
 
     @ParameterizedTest
@@ -168,19 +169,19 @@ public class AuthenticateRequestTest {
     public void testRejectsNonSessionCategoryInCookie(String token) {
         Map<String, List<String>> headers = new HashMap<>();
         headers.put("cookie", Collections.singletonList("__session=" + token));
-        assertRejectedBeforeVerification(headers, "session_token");
+        assertRejectedBeforeVerification(headers, "session_token", AuthErrorReason.TOKEN_TYPE_MISMATCH);
     }
 
     @ParameterizedTest
     @MethodSource("nonSessionTokens")
     public void testRejectsNonSessionCategoryWithAnyAcceptedTokenType(String token) {
-        assertRejectedBeforeVerification(bearer(token), "any");
+        assertRejectedBeforeVerification(bearer(token), "any", AuthErrorReason.TOKEN_TYPE_MISMATCH);
     }
 
     @ParameterizedTest
     @MethodSource("malformedTokens")
     public void testRejectsMalformedHeader(String token) {
-        assertRejectedBeforeVerification(bearer(token), "session_token");
+        assertRejectedBeforeVerification(bearer(token), "session_token", TokenVerificationErrorReason.TOKEN_INVALID);
     }
 
     @Test
@@ -380,7 +381,7 @@ public class AuthenticateRequestTest {
         }
     }
 
-    private void assertRejectedBeforeVerification(Map<String, List<String>> headers, String acceptedTokenType) {
+    private void assertRejectedBeforeVerification(Map<String, List<String>> headers, String acceptedTokenType, ErrorReason expected) {
         when(options.acceptsToken()).thenReturn(List.of(acceptedTokenType));
 
         try (MockedStatic<VerifyToken> mocked = mockStatic(VerifyToken.class)) {
@@ -389,7 +390,7 @@ public class AuthenticateRequestTest {
             RequestState result = AuthenticateRequest.authenticateRequest(headers, options);
 
             assertTrue(result.isSignedOut());
-            assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, result.reason().get());
+            assertEquals(expected, result.reason().get());
             mocked.verifyNoInteractions();
         }
     }

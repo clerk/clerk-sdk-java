@@ -61,8 +61,14 @@ public final class AuthenticateRequest {
             return RequestState.signedOut(AuthErrorReason.TOKEN_TYPE_NOT_SUPPORTED);
         }
 
-        if (tokenType == TokenType.SESSION_TOKEN && !hasSessionTokenCategory(sessionToken)) {
-            return RequestState.signedOut(TokenVerificationErrorReason.TOKEN_INVALID);
+        if (tokenType == TokenType.SESSION_TOKEN) {
+            JsonNode header = decodeHeader(sessionToken);
+            if (header == null) {
+                return RequestState.signedOut(TokenVerificationErrorReason.TOKEN_INVALID);
+            }
+            if (!SESSION_TOKEN_CATEGORY.equals(header.path("cat").textValue())) {
+                return RequestState.signedOut(AuthErrorReason.TOKEN_TYPE_MISMATCH);
+            }
         }
 
         VerifyTokenOptions verifyTokenOptions = buildVerifyTokenOptions(options);
@@ -109,16 +115,16 @@ public final class AuthenticateRequest {
 
 
 
-    private static boolean hasSessionTokenCategory(String token) {
+    private static JsonNode decodeHeader(String token) {
         String[] parts = token.split("\\.", -1);
         if (parts.length != 3) {
-            return false;
+            return null;
         }
         try {
             JsonNode header = OBJECT_MAPPER.readTree(Base64.getUrlDecoder().decode(parts[0]));
-            return header != null && SESSION_TOKEN_CATEGORY.equals(header.path("cat").textValue());
+            return header == null || header.isMissingNode() ? null : header;
         } catch (IOException | IllegalArgumentException e) {
-            return false;
+            return null;
         }
     }
 

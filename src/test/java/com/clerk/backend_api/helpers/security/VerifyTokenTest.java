@@ -1,5 +1,6 @@
 package com.clerk.backend_api.helpers.security;
 
+import com.clerk.backend_api.helpers.security.models.AuthErrorReason;
 import com.clerk.backend_api.helpers.security.models.AuthenticateRequestOptions;
 import com.clerk.backend_api.helpers.security.models.MachineAuthVerificationData;
 import com.clerk.backend_api.helpers.security.models.RequestState;
@@ -13,7 +14,6 @@ import io.jsonwebtoken.IncorrectClaimException;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.PrematureJwtException;
-import io.jsonwebtoken.UnsupportedJwtException;
 import java.net.ConnectException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -150,6 +150,33 @@ public class VerifyTokenTest {
                 Map.of("Authorization", List.of("Bearer " + tokenWithCategory(category))),
                 AuthenticateRequestOptions.jwtKey(jwtKey).build());
         assertTrue(state.isSignedOut());
+        assertEquals(AuthErrorReason.TOKEN_TYPE_MISMATCH, state.reason().get());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"cl_B7d4PD222AAA", "cl_B7d4PD333AAA", "cl_B7d4PD444AAA"})
+    public void testAuthenticateRequestRejectsNonSessionCategoryInCookie(String category) {
+        RequestState state = AuthenticateRequest.authenticateRequest(
+                Map.of("Cookie", List.of("__session=" + tokenWithCategory(category))),
+                AuthenticateRequestOptions.jwtKey(jwtKey).build());
+        assertTrue(state.isSignedOut());
+        assertEquals(AuthErrorReason.TOKEN_TYPE_MISMATCH, state.reason().get());
+    }
+
+    @Test
+    public void testFailsHandshakeToken() {
+        TokenVerificationException t = assertThrows(TokenVerificationException.class,
+                () -> VerifyToken.verifyToken(handshakeToken(), VerifyTokenOptions.jwtKey(jwtKey).build()));
+        assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, t.reason());
+    }
+
+    @Test
+    public void testAuthenticateRequestRejectsHandshakeToken() {
+        RequestState state = AuthenticateRequest.authenticateRequest(
+                Map.of("Authorization", List.of("Bearer " + handshakeToken())),
+                AuthenticateRequestOptions.jwtKey(jwtKey).build());
+        assertTrue(state.isSignedOut());
         assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, state.reason().get());
     }
 
@@ -180,12 +207,28 @@ public class VerifyTokenTest {
     public void testFailsNoSubject() {
         String token = Jwts.builder() //
                 .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
+                .claim("sid", "sess_123") //
+                .issuedAt(new Date(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1))) //
+                .expiration(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1))) //
                 .signWith(privateKey) //
                 .compact();
         TokenVerificationException t = assertThrows(TokenVerificationException.class,
                 () -> VerifyToken.verifyToken(token, VerifyTokenOptions.jwtKey(jwtKey).build()));
-        // not part of public API but worth checking
-        assertTrue(t.getCause() instanceof UnsupportedJwtException);
+        assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, t.reason());
+    }
+
+    @Test
+    public void testFailsNoExpiration() {
+        String token = Jwts.builder() //
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
+                .subject("Joe") //
+                .claim("sid", "sess_123") //
+                .issuedAt(new Date(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1))) //
+                .signWith(privateKey) //
+                .compact();
+        TokenVerificationException t = assertThrows(TokenVerificationException.class,
+                () -> VerifyToken.verifyToken(token, VerifyTokenOptions.jwtKey(jwtKey).build()));
+        assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, t.reason());
     }
 
     @Test
@@ -246,6 +289,7 @@ public class VerifyTokenTest {
                 .header().add("cat", SESSION_TOKEN_CATEGORY).and() //
                 .subject("Joe") //
                 .issuedAt(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1))) //
+                .expiration(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1))) //
                 .signWith(privateKey) //
                 .compact();
         TokenVerificationException t = assertThrows(TokenVerificationException.class,
@@ -280,6 +324,7 @@ public class VerifyTokenTest {
                 .claim("azp", "partyparty") //
                 .audience().add("aud1").add("aud2") //
                 .and() //
+                .expiration(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1))) //
                 .signWith(privateKey) //
                 .compact();
 
@@ -294,6 +339,7 @@ public class VerifyTokenTest {
                 .claim("azp", "partyparty") //
                 .audience().add("aud1").add("aud2") //
                 .and() //
+                .expiration(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1))) //
                 .signWith(privateKey) //
                 .compact();
 
@@ -312,6 +358,7 @@ public class VerifyTokenTest {
                 .claim("azp", "partyparty") //
                 .audience().add("aud1").add("aud2") //
                 .and() //
+                .expiration(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1))) //
                 .signWith(privateKey) //
                 .compact();
         TokenVerificationException t = assertThrows(TokenVerificationException.class,
@@ -674,10 +721,20 @@ public class VerifyTokenTest {
     }
 
     private static String tokenWithCategory(String category) {
-        JwtBuilder builder = Jwts.builder().subject("Joe").signWith(privateKey);
+        JwtBuilder builder = Jwts.builder().subject("Joe")
+                .expiration(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1)))
+                .signWith(privateKey);
         if (category != null) {
             builder.header().add("cat", category);
         }
         return builder.compact();
+    }
+
+    private static String handshakeToken() {
+        return Jwts.builder()
+                .header().add("cat", SESSION_TOKEN_CATEGORY).and()
+                .claim("handshake", List.of("__session=; Max-Age=0"))
+                .signWith(privateKey)
+                .compact();
     }
 }

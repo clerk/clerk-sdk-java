@@ -16,7 +16,10 @@ public enum AuthErrorReason implements ErrorReason {
             "An internal error occurred while processing the request. Please try again later."),
     TOKEN_TYPE_NOT_SUPPORTED(
             "token-type-not-supported",
-            "The provided token type is not supported. Please use a valid session token, API key, machine token, or OAuth token.");
+            "The provided token type is not supported. Please use a valid session token, API key, machine token, or OAuth token."),
+    TOKEN_TYPE_MISMATCH(
+            "token-type-mismatch",
+            "The token is not a session token. Verify JWT template tokens with VerifyToken.verifyToken instead.");
     private final String id;
     private final String message;
 
