@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.JwtParserBuilder;
@@ -40,6 +41,9 @@ public class JwtSessionTokenVerifier {
 
     private static final Cache jwkCache = new Cache();
 
+    private static final String SESSION_TOKEN_CATEGORY = "cl_B7d4PD111AAA";
+    private static final String JWT_TEMPLATE_CATEGORY = "cl_B7d4PD222AAA";
+
     /**
      * Verifies a Clerk-generated token signature. Networkless if the options.jwtKey
      * is provided.
@@ -55,6 +59,11 @@ public class JwtSessionTokenVerifier {
      *                                    the public API (subject to change).
      */
     public static TokenVerificationResponse<Claims> verify(String token, VerifyTokenOptions options) throws TokenVerificationException {
+
+        JsonNode header = decodeHeader(token);
+        if (header != null && !isAllowedCategory(header.path("cat").textValue())) {
+            throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
+        }
 
         Key key;
         if (options.jwtKey().isPresent()) {
@@ -74,23 +83,27 @@ public class JwtSessionTokenVerifier {
 
         JwtParser parser = builder.build();
 
-        Claims payload;
+        Jws<Claims> jws;
 
         try {
-            // note that exp (expiration) and nbf (not before) are enforced by the parser
-            // so we don't have to make additional checks for them
-            // ExpiredJwtException, PrematureJwtException are thrown
-
-            // the presence of a subject field is also enforced by the parser
-            // JwtException is thrown
-
-            payload = parser.parseSignedClaims(token).getPayload();
+            jws = parser.parseSignedClaims(token);
         } catch (ExpiredJwtException e) {
             throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_EXPIRED, e);
         } catch (PrematureJwtException e) {
             throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_NOT_ACTIVE_YET, e);
         } catch (JwtException e) {
             throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID, e);
+        }
+
+        if (!isAllowedCategory(jws.getHeader().get("cat"))) {
+            throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
+        }
+
+        Claims payload = jws.getPayload();
+
+        // jjwt checks exp only when present; handshake tokens carry neither sub nor exp.
+        if (payload.getSubject() == null || payload.getExpiration() == null) {
+            throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
         }
 
         String azp = (String) payload.get("azp");
@@ -277,28 +290,30 @@ public class JwtSessionTokenVerifier {
      * @throws TokenVerificationException if the kid cannot be parsed.
      */
     private static String parseKid(String token) throws TokenVerificationException {
-
-        // https://github.com/jwtk/jjwt/discussions/923
-        // parseClaimsJwt() is deprecated since version 0.12.0 and
-        // parseUnsecuredClaims()
-        // does not allow to parse the token header without verifying the JWS signature.
-        // Since we are only interested in the kid, the header is parsed manually.
-
-        String[] parts = token.split("\\.");
-        if (parts.length != 3) {
+        JsonNode header = decodeHeader(token);
+        JsonNode kid = header == null ? null : header.get("kid");
+        if (kid == null) {
             throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID);
         }
+        return kid.asText();
+    }
 
-        String header = new String(Base64.getUrlDecoder().decode(parts[0]));
-        ObjectMapper mapper = new ObjectMapper();
-        String kid;
-        try {
-            kid = mapper.readTree(header).get("kid").asText();
-        } catch (IOException | NullPointerException e) {
-            throw new TokenVerificationException(TokenVerificationErrorReason.TOKEN_INVALID, e);
+    // jjwt cannot read the header without verifying the signature: https://github.com/jwtk/jjwt/discussions/923
+    private static JsonNode decodeHeader(String token) {
+        String[] parts = token.split("\\.", -1);
+        if (parts.length != 3) {
+            return null;
         }
+        try {
+            JsonNode header = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(parts[0]));
+            return header == null || header.isMissingNode() ? null : header;
+        } catch (IOException | IllegalArgumentException e) {
+            return null;
+        }
+    }
 
-        return kid;
+    private static boolean isAllowedCategory(Object cat) {
+        return SESSION_TOKEN_CATEGORY.equals(cat) || JWT_TEMPLATE_CATEGORY.equals(cat);
     }
 
     /**

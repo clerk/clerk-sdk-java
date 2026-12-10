@@ -45,6 +45,8 @@ import static org.mockito.Mockito.verify;
 
 class JwtSessionTokenVerifierTest {
 
+    private static final String SESSION_TOKEN_CATEGORY = "cl_B7d4PD111AAA";
+
     // Generating a 3072-bit key takes about 100 ms, so the tests share one.
     private static Key privateKey;
     private static RSAPublicKey publicKey;
@@ -157,12 +159,50 @@ class JwtSessionTokenVerifierTest {
     }
 
     @Test
+    void verify_WithExpiredNonSessionCategory_ShouldThrowTokenInvalid() {
+        String token = Jwts.builder()
+            .header().add("cat", "cl_B7d4PD444AAA").and()
+            .subject("user_123")
+            .expiration(Date.from(Instant.now().minus(1, ChronoUnit.HOURS)))
+            .signWith(privateKey)
+            .compact();
+
+        TokenVerificationException exception = assertThrows(
+            TokenVerificationException.class,
+            () -> JwtSessionTokenVerifier.verify(token, VerifyTokenOptions.jwtKey(pemPublicKey).build())
+        );
+        assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, exception.reason());
+    }
+
+    @Test
+    void verify_WithNonSessionCategory_ShouldNotFetchJwks() {
+        String token = Jwts.builder()
+            .header().keyId("key_" + UUID.randomUUID()).add("cat", "cl_B7d4PD444AAA").and()
+            .subject("user_123")
+            .expiration(Date.from(Instant.now().plus(1, ChronoUnit.HOURS)))
+            .signWith(privateKey)
+            .compact();
+
+        try (MockedStatic<HttpClient> mockedHttpClient = mockStatic(HttpClient.class)) {
+            mockedHttpClient.when(HttpClient::newHttpClient).thenReturn(mockHttpClient);
+
+            TokenVerificationException exception = assertThrows(
+                TokenVerificationException.class,
+                () -> JwtSessionTokenVerifier.verify(token, VerifyTokenOptions.secretKey("sk_test_123").build())
+            );
+            assertEquals(TokenVerificationErrorReason.TOKEN_INVALID, exception.reason());
+            mockedHttpClient.verifyNoInteractions();
+        }
+    }
+
+    @Test
     void verify_WithTokenNotActiveYet_ShouldThrowPrematureException() {
         // Arrange
         Date notBefore = Date.from(Instant.now().plus(1, ChronoUnit.HOURS));
         Date expiration = Date.from(Instant.now().plus(2, ChronoUnit.HOURS));
 
         JwtBuilder builder = Jwts.builder()
+            .header().add("cat", SESSION_TOKEN_CATEGORY).and()
             .subject("user_123")
             .issuer("https://clerk.test")
             .issuedAt(new Date())
@@ -499,7 +539,7 @@ class JwtSessionTokenVerifierTest {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(3072);
         KeyPair otherKey = generator.generateKeyPair();
-        String otherToken = Jwts.builder().header().keyId(kid).and()
+        String otherToken = Jwts.builder().header().keyId(kid).add("cat", SESSION_TOKEN_CATEGORY).and()
             .subject("user_456").expiration(Date.from(Instant.now().plus(1, ChronoUnit.HOURS)))
             .signWith(otherKey.getPrivate()).compact();
         VerifyTokenOptions original = VerifyTokenOptions.secretKey("sk_test_first").build();
@@ -556,7 +596,7 @@ class JwtSessionTokenVerifierTest {
         generator.initialize(bits);
         KeyPair keyPair = generator.generateKeyPair();
         String kid = UUID.randomUUID().toString();
-        String token = Jwts.builder().header().keyId(kid).and()
+        String token = Jwts.builder().header().keyId(kid).add("cat", SESSION_TOKEN_CATEGORY).and()
             .subject("user_123").expiration(Date.from(Instant.now().plus(1, ChronoUnit.HOURS)))
             .signWith(keyPair.getPrivate()).compact();
         String bareKey = Base64.getEncoder().encodeToString(keyPair.getPublic().getEncoded());
@@ -583,6 +623,7 @@ class JwtSessionTokenVerifierTest {
     // Helper methods
     private String createToken(String subject, String issuer, Date issuedAt, Date expiration, String audience) {
         JwtBuilder builder = Jwts.builder()
+            .header().add("cat", SESSION_TOKEN_CATEGORY).and()
             .subject(subject)
             .issuer(issuer)
             .issuedAt(issuedAt)
@@ -598,6 +639,7 @@ class JwtSessionTokenVerifierTest {
 
     private String createTokenWithCustomClaims(Map<String, Object> customClaims) {
         JwtBuilder builder = Jwts.builder()
+            .header().add("cat", SESSION_TOKEN_CATEGORY).and()
             .subject("user_123")
             .issuer("https://clerk.test")
             .issuedAt(new Date())
@@ -611,7 +653,7 @@ class JwtSessionTokenVerifierTest {
 
     private String createTokenWithKid(String subject, String kid) {
         return Jwts.builder()
-            .header().keyId(kid).and()
+            .header().keyId(kid).add("cat", SESSION_TOKEN_CATEGORY).and()
             .subject(subject)
             .issuer("https://clerk.test")
             .issuedAt(new Date())
@@ -622,6 +664,7 @@ class JwtSessionTokenVerifierTest {
 
     private String createTokenWithDifferentKey(Key differentPrivateKey) {
         return Jwts.builder()
+            .header().add("cat", SESSION_TOKEN_CATEGORY).and()
             .subject("user_123")
             .issuer("https://clerk.test")
             .issuedAt(new Date())
