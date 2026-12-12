@@ -42,7 +42,6 @@ import com.clerk.backend_api.operations.UpdateOAuthApplication;
 import com.clerk.backend_api.operations.UploadOAuthApplicationLogo;
 import com.clerk.backend_api.utils.Headers;
 import com.clerk.backend_api.utils.Options;
-import java.lang.Long;
 import java.lang.String;
 import java.util.Optional;
 
@@ -77,12 +76,12 @@ public class OauthApplications {
      * The OAuth applications are ordered by descending creation date.
      * Most recent OAuth applications will be returned first.
      * 
+     * @param request The request object containing all the parameters for the API call.
      * @return The response from the API call
      * @throws RuntimeException subclass if the API call fails
      */
-    public ListOAuthApplicationsResponse listDirect() {
-        return list(Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.empty());
+    public ListOAuthApplicationsResponse list(ListOAuthApplicationsRequest request) {
+        return list(request, Optional.empty());
     }
 
     /**
@@ -93,36 +92,12 @@ public class OauthApplications {
      * The OAuth applications are ordered by descending creation date.
      * Most recent OAuth applications will be returned first.
      * 
-     * @param limit Applies a limit to the number of results returned.
-     *         Can be used for paginating the results together with `offset`.
-     * @param offset Skip the first `offset` results when paginating.
-     *         Needs to be an integer greater or equal to zero.
-     *         To be used in conjunction with `limit`.
-     * @param orderBy Allows to return OAuth applications in a particular order.
-     *         At the moment, you can order the returned OAuth applications by their `created_at` and `name`.
-     *         In order to specify the direction, you can use the `+/-` symbols prepended in the property to order by.
-     *         For example, if you want OAuth applications to be returned in descending order according to their `created_at` property, you can use `-created_at`.
-     *         If you don't use `+` or `-`, then `+` is implied. We only support one `order_by` parameter, and if multiple `order_by` parameters are provided, we will only keep the first one. For example,
-     *         if you pass `order_by=name&order_by=created_at`, we will consider only the first `order_by` parameter, which is `name`. The `created_at` parameter will be ignored in this case.
-     * @param nameQuery Returns OAuth applications with names that match the given query, via case-insensitive partial match.
-     *         Also returns the OAuth application whose `client_id` is exactly the given query, which is useful for
-     *         resolving a `client_id` to the OAuth application `id` required by the read, update and delete endpoints.
+     * @param request The request object containing all the parameters for the API call.
      * @param options additional options
      * @return The response from the API call
      * @throws RuntimeException subclass if the API call fails
      */
-    public ListOAuthApplicationsResponse list(
-            Optional<Long> limit, Optional<Long> offset,
-            Optional<String> orderBy, Optional<String> nameQuery,
-            Optional<Options> options) {
-        ListOAuthApplicationsRequest request =
-            ListOAuthApplicationsRequest
-                .builder()
-                .limit(limit)
-                .offset(offset)
-                .orderBy(orderBy)
-                .nameQuery(nameQuery)
-                .build();
+    public ListOAuthApplicationsResponse list(ListOAuthApplicationsRequest request, Optional<Options> options) {
         RequestOperation<ListOAuthApplicationsRequest, ListOAuthApplicationsResponse> operation
               = new ListOAuthApplications.Sync(sdkConfiguration, options, _headers);
         return operation.handleResponse(operation.doRequest(request));
@@ -134,6 +109,22 @@ public class OauthApplications {
      * <p>Creates a new OAuth application with the given name and callback URL for an instance.
      * The callback URL must be a valid URL.
      * All URL schemes are allowed such as `http://`, `https://`, `myapp://`, etc...
+     * 
+     * <p>To pre-register a client identified by a Client ID Metadata Document (CIMD), set
+     * `client_id_metadata_document_url` instead. This requires the new OAuth provider. Only `name` and
+     * `scopes` may
+     * change it: the metadata document defines the redirect URIs, and Clerk makes the client public with
+     * the consent
+     * screen and PKCE, without device authorization or token exchange. A request that asks for anything
+     * else, such as
+     * redirect URIs or `consent_screen_enabled: false`, is rejected. When the instance
+     * already has an implicitly provisioned client for the URL, that client becomes pre-registered and
+     * keeps its
+     * stored metadata, and its existing scopes unless `scopes` is non-empty. For a new client, the
+     * metadata document is fetched before the response is returned. If the
+     * fetch fails, the client is still registered and
+     * `client_id_metadata_document_details.metadata_status` is
+     * `error`. CIMD clients are public and never have a client secret.
      * 
      * @return The call builder
      */
@@ -148,6 +139,22 @@ public class OauthApplications {
      * The callback URL must be a valid URL.
      * All URL schemes are allowed such as `http://`, `https://`, `myapp://`, etc...
      * 
+     * <p>To pre-register a client identified by a Client ID Metadata Document (CIMD), set
+     * `client_id_metadata_document_url` instead. This requires the new OAuth provider. Only `name` and
+     * `scopes` may
+     * change it: the metadata document defines the redirect URIs, and Clerk makes the client public with
+     * the consent
+     * screen and PKCE, without device authorization or token exchange. A request that asks for anything
+     * else, such as
+     * redirect URIs or `consent_screen_enabled: false`, is rejected. When the instance
+     * already has an implicitly provisioned client for the URL, that client becomes pre-registered and
+     * keeps its
+     * stored metadata, and its existing scopes unless `scopes` is non-empty. For a new client, the
+     * metadata document is fetched before the response is returned. If the
+     * fetch fails, the client is still registered and
+     * `client_id_metadata_document_details.metadata_status` is
+     * `error`. CIMD clients are public and never have a client secret.
+     * 
      * @return The response from the API call
      * @throws RuntimeException subclass if the API call fails
      */
@@ -161,6 +168,53 @@ public class OauthApplications {
      * <p>Creates a new OAuth application with the given name and callback URL for an instance.
      * The callback URL must be a valid URL.
      * All URL schemes are allowed such as `http://`, `https://`, `myapp://`, etc...
+     * 
+     * <p>To pre-register a client identified by a Client ID Metadata Document (CIMD), set
+     * `client_id_metadata_document_url` instead. This requires the new OAuth provider. Only `name` and
+     * `scopes` may
+     * change it: the metadata document defines the redirect URIs, and Clerk makes the client public with
+     * the consent
+     * screen and PKCE, without device authorization or token exchange. A request that asks for anything
+     * else, such as
+     * redirect URIs or `consent_screen_enabled: false`, is rejected. When the instance
+     * already has an implicitly provisioned client for the URL, that client becomes pre-registered and
+     * keeps its
+     * stored metadata, and its existing scopes unless `scopes` is non-empty. For a new client, the
+     * metadata document is fetched before the response is returned. If the
+     * fetch fails, the client is still registered and
+     * `client_id_metadata_document_details.metadata_status` is
+     * `error`. CIMD clients are public and never have a client secret.
+     * 
+     * @param request The request object containing all the parameters for the API call.
+     * @return The response from the API call
+     * @throws RuntimeException subclass if the API call fails
+     */
+    public CreateOAuthApplicationResponse create(Optional<? extends CreateOAuthApplicationRequestBody> request) {
+        return create(request, Optional.empty());
+    }
+
+    /**
+     * Create an OAuth application
+     * 
+     * <p>Creates a new OAuth application with the given name and callback URL for an instance.
+     * The callback URL must be a valid URL.
+     * All URL schemes are allowed such as `http://`, `https://`, `myapp://`, etc...
+     * 
+     * <p>To pre-register a client identified by a Client ID Metadata Document (CIMD), set
+     * `client_id_metadata_document_url` instead. This requires the new OAuth provider. Only `name` and
+     * `scopes` may
+     * change it: the metadata document defines the redirect URIs, and Clerk makes the client public with
+     * the consent
+     * screen and PKCE, without device authorization or token exchange. A request that asks for anything
+     * else, such as
+     * redirect URIs or `consent_screen_enabled: false`, is rejected. When the instance
+     * already has an implicitly provisioned client for the URL, that client becomes pre-registered and
+     * keeps its
+     * stored metadata, and its existing scopes unless `scopes` is non-empty. For a new client, the
+     * metadata document is fetched before the response is returned. If the
+     * fetch fails, the client is still registered and
+     * `client_id_metadata_document_details.metadata_status` is
+     * `error`. CIMD clients are public and never have a client secret.
      * 
      * @param request The request object containing all the parameters for the API call.
      * @param options additional options
@@ -221,7 +275,14 @@ public class OauthApplications {
     /**
      * Update an OAuth application
      * 
-     * <p>Updates an existing OAuth application
+     * <p>Updates an existing OAuth application.
+     * 
+     * <p>For a client identified by a Client ID Metadata Document (`client_id_metadata_document` is true),
+     * only
+     * `name` and `scopes` can be updated. Its metadata document and Clerk define the other values, and a
+     * request
+     * that would change one of them is rejected. An empty `scopes`
+     * value resets the client to the instance's default scopes.
      * 
      * @return The call builder
      */
@@ -232,7 +293,14 @@ public class OauthApplications {
     /**
      * Update an OAuth application
      * 
-     * <p>Updates an existing OAuth application
+     * <p>Updates an existing OAuth application.
+     * 
+     * <p>For a client identified by a Client ID Metadata Document (`client_id_metadata_document` is true),
+     * only
+     * `name` and `scopes` can be updated. Its metadata document and Clerk define the other values, and a
+     * request
+     * that would change one of them is rejected. An empty `scopes`
+     * value resets the client to the instance's default scopes.
      * 
      * @param oauthApplicationId The ID of the OAuth application to update
      * @param requestBody 
@@ -246,7 +314,14 @@ public class OauthApplications {
     /**
      * Update an OAuth application
      * 
-     * <p>Updates an existing OAuth application
+     * <p>Updates an existing OAuth application.
+     * 
+     * <p>For a client identified by a Client ID Metadata Document (`client_id_metadata_document` is true),
+     * only
+     * `name` and `scopes` can be updated. Its metadata document and Clerk define the other values, and a
+     * request
+     * that would change one of them is rejected. An empty `scopes`
+     * value resets the client to the instance's default scopes.
      * 
      * @param oauthApplicationId The ID of the OAuth application to update
      * @param requestBody 
@@ -274,6 +349,12 @@ public class OauthApplications {
      * <p>Deletes the given OAuth application.
      * This is not reversible.
      * 
+     * <p>Deleting a client identified by a Client ID Metadata Document removes it from the instance's
+     * pre-registered
+     * clients and revokes its tokens. Unless the instance only allows pre-registered clients, the client's
+     * next
+     * OAuth flow provisions it again as an implicitly allowed client.
+     * 
      * @return The call builder
      */
     public DeleteOAuthApplicationRequestBuilder delete() {
@@ -285,6 +366,12 @@ public class OauthApplications {
      * 
      * <p>Deletes the given OAuth application.
      * This is not reversible.
+     * 
+     * <p>Deleting a client identified by a Client ID Metadata Document removes it from the instance's
+     * pre-registered
+     * clients and revokes its tokens. Unless the instance only allows pre-registered clients, the client's
+     * next
+     * OAuth flow provisions it again as an implicitly allowed client.
      * 
      * @param oauthApplicationId The ID of the OAuth application to delete
      * @return The response from the API call
@@ -299,6 +386,12 @@ public class OauthApplications {
      * 
      * <p>Deletes the given OAuth application.
      * This is not reversible.
+     * 
+     * <p>Deleting a client identified by a Client ID Metadata Document removes it from the instance's
+     * pre-registered
+     * clients and revokes its tokens. Unless the instance only allows pre-registered clients, the client's
+     * next
+     * OAuth flow provisions it again as an implicitly allowed client.
      * 
      * @param oauthApplicationId The ID of the OAuth application to delete
      * @param options additional options
@@ -324,6 +417,9 @@ public class OauthApplications {
      * The file size cannot exceed 10MB.
      * Only the following file content types are supported: `image/jpeg`, `image/png`, `image/gif`,
      * `image/webp`.
+     * Clients identified by a Client ID Metadata Document don't support custom logos. Their
+     * `client_image_url` is
+     * the logo Clerk imports from the metadata document's `logo_uri`.
      * 
      * @return The call builder
      */
@@ -339,6 +435,9 @@ public class OauthApplications {
      * The file size cannot exceed 10MB.
      * Only the following file content types are supported: `image/jpeg`, `image/png`, `image/gif`,
      * `image/webp`.
+     * Clients identified by a Client ID Metadata Document don't support custom logos. Their
+     * `client_image_url` is
+     * the logo Clerk imports from the metadata document's `logo_uri`.
      * 
      * @param oauthApplicationId The ID of the OAuth application for which to upload a logo
      * @return The response from the API call
@@ -356,6 +455,30 @@ public class OauthApplications {
      * The file size cannot exceed 10MB.
      * Only the following file content types are supported: `image/jpeg`, `image/png`, `image/gif`,
      * `image/webp`.
+     * Clients identified by a Client ID Metadata Document don't support custom logos. Their
+     * `client_image_url` is
+     * the logo Clerk imports from the metadata document's `logo_uri`.
+     * 
+     * @param oauthApplicationId The ID of the OAuth application for which to upload a logo
+     * @param requestBody 
+     * @return The response from the API call
+     * @throws RuntimeException subclass if the API call fails
+     */
+    public UploadOAuthApplicationLogoResponse uploadLogo(String oauthApplicationId, Optional<? extends UploadOAuthApplicationLogoRequestBody> requestBody) {
+        return uploadLogo(oauthApplicationId, requestBody, Optional.empty());
+    }
+
+    /**
+     * Upload a logo for the OAuth application
+     * 
+     * <p>Set or replace an OAuth application's logo by uploading an image file.
+     * This endpoint uses the `multipart/form-data` request content type and accepts a file of image type.
+     * The file size cannot exceed 10MB.
+     * Only the following file content types are supported: `image/jpeg`, `image/png`, `image/gif`,
+     * `image/webp`.
+     * Clients identified by a Client ID Metadata Document don't support custom logos. Their
+     * `client_image_url` is
+     * the logo Clerk imports from the metadata document's `logo_uri`.
      * 
      * @param oauthApplicationId The ID of the OAuth application for which to upload a logo
      * @param requestBody 
@@ -382,6 +505,7 @@ public class OauthApplications {
      * 
      * <p>Rotates the OAuth application's client secret.
      * When the client secret is rotated, make sure to update it in authorized OAuth clients.
+     * Clients identified by a Client ID Metadata Document are public and have no client secret to rotate.
      * 
      * @return The call builder
      */
@@ -394,6 +518,7 @@ public class OauthApplications {
      * 
      * <p>Rotates the OAuth application's client secret.
      * When the client secret is rotated, make sure to update it in authorized OAuth clients.
+     * Clients identified by a Client ID Metadata Document are public and have no client secret to rotate.
      * 
      * @param oauthApplicationId The ID of the OAuth application for which to rotate the client secret
      * @return The response from the API call
@@ -408,6 +533,7 @@ public class OauthApplications {
      * 
      * <p>Rotates the OAuth application's client secret.
      * When the client secret is rotated, make sure to update it in authorized OAuth clients.
+     * Clients identified by a Client ID Metadata Document are public and have no client secret to rotate.
      * 
      * @param oauthApplicationId The ID of the OAuth application for which to rotate the client secret
      * @param options additional options
