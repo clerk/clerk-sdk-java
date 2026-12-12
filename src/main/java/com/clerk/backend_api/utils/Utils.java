@@ -622,6 +622,10 @@ public final class Utils {
             in.close();
         }
     }
+
+    public static boolean isRequestTimeout(Throwable e) {
+        return e instanceof java.io.InterruptedIOException || e instanceof java.net.http.HttpTimeoutException;
+    }
     
     public static String toUtf8AndClose(InputStream in) throws IOException {
         return new String(toByteArrayAndClose(in), StandardCharsets.UTF_8);
@@ -1634,6 +1638,8 @@ public final class Utils {
             return mapper().readValue(
                     Utils.extractByteArrayFromBody(response),
                     typeReference);
+        } catch (java.io.InterruptedIOException | java.net.http.HttpTimeoutException e) {
+            throw new java.io.UncheckedIOException(e);
         } catch (Exception e) {
             throw SDKError.from(
                     "Error deserializing response body: " + e.getMessage(), response, e);
