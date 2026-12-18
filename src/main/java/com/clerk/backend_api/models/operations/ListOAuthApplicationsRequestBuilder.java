@@ -8,83 +8,27 @@ import static com.clerk.backend_api.operations.Operations.RequestOperation;
 import com.clerk.backend_api.SDKConfiguration;
 import com.clerk.backend_api.operations.ListOAuthApplications;
 import com.clerk.backend_api.utils.Headers;
-import com.clerk.backend_api.utils.LazySingletonValue;
 import com.clerk.backend_api.utils.Options;
 import com.clerk.backend_api.utils.RetryConfig;
 import com.clerk.backend_api.utils.Utils;
-import com.fasterxml.jackson.core.type.TypeReference;
-import java.lang.Long;
-import java.lang.String;
+import java.time.Duration;
 import java.util.Optional;
 
 public class ListOAuthApplicationsRequestBuilder {
 
-    private Optional<Long> limit = Utils.readDefaultOrConstValue(
-                            "limit",
-                            "10",
-                            new TypeReference<Optional<Long>>() {});
-    private Optional<Long> offset = Utils.readDefaultOrConstValue(
-                            "offset",
-                            "0",
-                            new TypeReference<Optional<Long>>() {});
-    private Optional<String> orderBy = Utils.readDefaultOrConstValue(
-                            "orderBy",
-                            "\"+created_at\"",
-                            new TypeReference<Optional<String>>() {});
-    private Optional<String> nameQuery = Optional.empty();
+    private ListOAuthApplicationsRequest request;
     private Optional<RetryConfig> retryConfig = Optional.empty();
+    private Optional<Duration> timeout = Optional.empty();
     private final SDKConfiguration sdkConfiguration;
     private final Headers _headers = new Headers(); 
 
     public ListOAuthApplicationsRequestBuilder(SDKConfiguration sdkConfiguration) {
         this.sdkConfiguration = sdkConfiguration;
     }
-                
-    public ListOAuthApplicationsRequestBuilder limit(long limit) {
-        Utils.checkNotNull(limit, "limit");
-        this.limit = Optional.of(limit);
-        return this;
-    }
 
-    public ListOAuthApplicationsRequestBuilder limit(Optional<Long> limit) {
-        Utils.checkNotNull(limit, "limit");
-        this.limit = limit;
-        return this;
-    }
-                
-    public ListOAuthApplicationsRequestBuilder offset(long offset) {
-        Utils.checkNotNull(offset, "offset");
-        this.offset = Optional.of(offset);
-        return this;
-    }
-
-    public ListOAuthApplicationsRequestBuilder offset(Optional<Long> offset) {
-        Utils.checkNotNull(offset, "offset");
-        this.offset = offset;
-        return this;
-    }
-                
-    public ListOAuthApplicationsRequestBuilder orderBy(String orderBy) {
-        Utils.checkNotNull(orderBy, "orderBy");
-        this.orderBy = Optional.of(orderBy);
-        return this;
-    }
-
-    public ListOAuthApplicationsRequestBuilder orderBy(Optional<String> orderBy) {
-        Utils.checkNotNull(orderBy, "orderBy");
-        this.orderBy = orderBy;
-        return this;
-    }
-                
-    public ListOAuthApplicationsRequestBuilder nameQuery(String nameQuery) {
-        Utils.checkNotNull(nameQuery, "nameQuery");
-        this.nameQuery = Optional.of(nameQuery);
-        return this;
-    }
-
-    public ListOAuthApplicationsRequestBuilder nameQuery(Optional<String> nameQuery) {
-        Utils.checkNotNull(nameQuery, "nameQuery");
-        this.nameQuery = nameQuery;
+    public ListOAuthApplicationsRequestBuilder request(ListOAuthApplicationsRequest request) {
+        Utils.checkNotNull(request, "request");
+        this.request = request;
         return this;
     }
                 
@@ -99,54 +43,28 @@ public class ListOAuthApplicationsRequestBuilder {
         this.retryConfig = retryConfig;
         return this;
     }
+                
+    public ListOAuthApplicationsRequestBuilder timeout(Duration timeout) {
+        Utils.checkNotNull(timeout, "timeout");
+        this.timeout = Optional.of(timeout);
+        return this;
+    }
 
-
-    private ListOAuthApplicationsRequest buildRequest() {
-        if (limit == null) {
-            limit = _SINGLETON_VALUE_Limit.value();
-        }
-        if (offset == null) {
-            offset = _SINGLETON_VALUE_Offset.value();
-        }
-        if (orderBy == null) {
-            orderBy = _SINGLETON_VALUE_OrderBy.value();
-        }
-
-        ListOAuthApplicationsRequest request = new ListOAuthApplicationsRequest(limit,
-            offset,
-            orderBy,
-            nameQuery);
-
-        return request;
+    public ListOAuthApplicationsRequestBuilder timeout(Optional<Duration> timeout) {
+        Utils.checkNotNull(timeout, "timeout");
+        this.timeout = timeout;
+        return this;
     }
 
     public ListOAuthApplicationsResponse call() {
         Optional<Options> options = Optional.of(Options.builder()
             .retryConfig(retryConfig)
+            .timeout(timeout)
             .build());
 
         RequestOperation<ListOAuthApplicationsRequest, ListOAuthApplicationsResponse> operation
               = new ListOAuthApplications.Sync(sdkConfiguration, options, _headers);
-        ListOAuthApplicationsRequest request = buildRequest();
 
         return operation.handleResponse(operation.doRequest(request));
     }
-
-    private static final LazySingletonValue<Optional<Long>> _SINGLETON_VALUE_Limit =
-            new LazySingletonValue<>(
-                    "limit",
-                    "10",
-                    new TypeReference<Optional<Long>>() {});
-
-    private static final LazySingletonValue<Optional<Long>> _SINGLETON_VALUE_Offset =
-            new LazySingletonValue<>(
-                    "offset",
-                    "0",
-                    new TypeReference<Optional<Long>>() {});
-
-    private static final LazySingletonValue<Optional<String>> _SINGLETON_VALUE_OrderBy =
-            new LazySingletonValue<>(
-                    "orderBy",
-                    "\"+created_at\"",
-                    new TypeReference<Optional<String>>() {});
 }

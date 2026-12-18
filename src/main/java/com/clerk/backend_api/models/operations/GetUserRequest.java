@@ -7,8 +7,10 @@ import com.clerk.backend_api.utils.SpeakeasyMetadata;
 import com.clerk.backend_api.utils.Utils;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.lang.Boolean;
 import java.lang.Override;
 import java.lang.String;
+import java.util.Optional;
 
 
 public class GetUserRequest {
@@ -18,11 +20,26 @@ public class GetUserRequest {
     @SpeakeasyMetadata("pathParam:style=simple,explode=false,name=user_id")
     private String userId;
 
+    /**
+     * When `true`, the user includes `directories`, their Directory Sync links and the groups they
+     * belong to in each directory.
+     */
+    @SpeakeasyMetadata("queryParam:style=form,explode=true,name=include_directory_data")
+    private Optional<Boolean> includeDirectoryData;
+
     @JsonCreator
     public GetUserRequest(
-            String userId) {
+            String userId,
+            Optional<Boolean> includeDirectoryData) {
         Utils.checkNotNull(userId, "userId");
+        Utils.checkNotNull(includeDirectoryData, "includeDirectoryData");
         this.userId = userId;
+        this.includeDirectoryData = includeDirectoryData;
+    }
+    
+    public GetUserRequest(
+            String userId) {
+        this(userId, Optional.empty());
     }
 
     /**
@@ -31,6 +48,15 @@ public class GetUserRequest {
     @JsonIgnore
     public String userId() {
         return userId;
+    }
+
+    /**
+     * When `true`, the user includes `directories`, their Directory Sync links and the groups they
+     * belong to in each directory.
+     */
+    @JsonIgnore
+    public Optional<Boolean> includeDirectoryData() {
+        return includeDirectoryData;
     }
 
     public static Builder builder() {
@@ -47,6 +73,27 @@ public class GetUserRequest {
         return this;
     }
 
+    /**
+     * When `true`, the user includes `directories`, their Directory Sync links and the groups they
+     * belong to in each directory.
+     */
+    public GetUserRequest withIncludeDirectoryData(boolean includeDirectoryData) {
+        Utils.checkNotNull(includeDirectoryData, "includeDirectoryData");
+        this.includeDirectoryData = Optional.ofNullable(includeDirectoryData);
+        return this;
+    }
+
+
+    /**
+     * When `true`, the user includes `directories`, their Directory Sync links and the groups they
+     * belong to in each directory.
+     */
+    public GetUserRequest withIncludeDirectoryData(Optional<Boolean> includeDirectoryData) {
+        Utils.checkNotNull(includeDirectoryData, "includeDirectoryData");
+        this.includeDirectoryData = includeDirectoryData;
+        return this;
+    }
+
     @Override
     public boolean equals(java.lang.Object o) {
         if (this == o) {
@@ -57,25 +104,29 @@ public class GetUserRequest {
         }
         GetUserRequest other = (GetUserRequest) o;
         return 
-            Utils.enhancedDeepEquals(this.userId, other.userId);
+            Utils.enhancedDeepEquals(this.userId, other.userId) &&
+            Utils.enhancedDeepEquals(this.includeDirectoryData, other.includeDirectoryData);
     }
     
     @Override
     public int hashCode() {
         return Utils.enhancedHash(
-            userId);
+            userId, includeDirectoryData);
     }
     
     @Override
     public String toString() {
         return Utils.toString(GetUserRequest.class,
-                "userId", userId);
+                "userId", userId,
+                "includeDirectoryData", includeDirectoryData);
     }
 
     @SuppressWarnings("UnusedReturnValue")
     public final static class Builder {
 
         private String userId;
+
+        private Optional<Boolean> includeDirectoryData = Optional.empty();
 
         private Builder() {
           // force use of static builder() method
@@ -91,10 +142,31 @@ public class GetUserRequest {
             return this;
         }
 
+
+        /**
+         * When `true`, the user includes `directories`, their Directory Sync links and the groups they
+         * belong to in each directory.
+         */
+        public Builder includeDirectoryData(boolean includeDirectoryData) {
+            Utils.checkNotNull(includeDirectoryData, "includeDirectoryData");
+            this.includeDirectoryData = Optional.ofNullable(includeDirectoryData);
+            return this;
+        }
+
+        /**
+         * When `true`, the user includes `directories`, their Directory Sync links and the groups they
+         * belong to in each directory.
+         */
+        public Builder includeDirectoryData(Optional<Boolean> includeDirectoryData) {
+            Utils.checkNotNull(includeDirectoryData, "includeDirectoryData");
+            this.includeDirectoryData = includeDirectoryData;
+            return this;
+        }
+
         public GetUserRequest build() {
 
             return new GetUserRequest(
-                userId);
+                userId, includeDirectoryData);
         }
 
     }

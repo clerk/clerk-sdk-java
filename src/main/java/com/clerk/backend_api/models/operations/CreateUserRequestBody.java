@@ -52,6 +52,14 @@ public class CreateUserRequestBody {
     private JsonNullable<String> locale;
 
     /**
+     * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+     * clear it and allow automatic capture on a later trusted sign-in.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("timezone")
+    private JsonNullable<String> timezone;
+
+    /**
      * Email addresses to add to the user.
      * Must be unique across your instance.
      * The first email address will be set as the user's primary email address.
@@ -292,6 +300,16 @@ public class CreateUserRequestBody {
     private JsonNullable<Boolean> bypassClientTrust;
 
     /**
+     * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+     * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+     * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+     * that does not require multi-factor authentication.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("app_review_account")
+    private JsonNullable<Boolean> appReviewAccount;
+
+    /**
      * When set to `true`, the user is created already banned and cannot sign in.
      * Requires the same plan support as the ban user endpoint.
      */
@@ -313,6 +331,7 @@ public class CreateUserRequestBody {
             @JsonProperty("first_name") JsonNullable<String> firstName,
             @JsonProperty("last_name") JsonNullable<String> lastName,
             @JsonProperty("locale") JsonNullable<String> locale,
+            @JsonProperty("timezone") JsonNullable<String> timezone,
             @JsonProperty("email_address") Optional<? extends List<String>> emailAddress,
             @JsonProperty("email_address_identification_status") Optional<? extends List<EmailAddressIdentificationStatus>> emailAddressIdentificationStatus,
             @JsonProperty("phone_number") Optional<? extends List<String>> phoneNumber,
@@ -338,12 +357,14 @@ public class CreateUserRequestBody {
             @JsonProperty("create_organizations_limit") JsonNullable<Long> createOrganizationsLimit,
             @JsonProperty("created_at") JsonNullable<String> createdAt,
             @JsonProperty("bypass_client_trust") JsonNullable<Boolean> bypassClientTrust,
+            @JsonProperty("app_review_account") JsonNullable<Boolean> appReviewAccount,
             @JsonProperty("banned") JsonNullable<Boolean> banned,
             @JsonProperty("locked") JsonNullable<Boolean> locked) {
         Utils.checkNotNull(externalId, "externalId");
         Utils.checkNotNull(firstName, "firstName");
         Utils.checkNotNull(lastName, "lastName");
         Utils.checkNotNull(locale, "locale");
+        Utils.checkNotNull(timezone, "timezone");
         Utils.checkNotNull(emailAddress, "emailAddress");
         Utils.checkNotNull(emailAddressIdentificationStatus, "emailAddressIdentificationStatus");
         Utils.checkNotNull(phoneNumber, "phoneNumber");
@@ -369,12 +390,14 @@ public class CreateUserRequestBody {
         Utils.checkNotNull(createOrganizationsLimit, "createOrganizationsLimit");
         Utils.checkNotNull(createdAt, "createdAt");
         Utils.checkNotNull(bypassClientTrust, "bypassClientTrust");
+        Utils.checkNotNull(appReviewAccount, "appReviewAccount");
         Utils.checkNotNull(banned, "banned");
         Utils.checkNotNull(locked, "locked");
         this.externalId = externalId;
         this.firstName = firstName;
         this.lastName = lastName;
         this.locale = locale;
+        this.timezone = timezone;
         this.emailAddress = emailAddress;
         this.emailAddressIdentificationStatus = emailAddressIdentificationStatus;
         this.phoneNumber = phoneNumber;
@@ -400,22 +423,23 @@ public class CreateUserRequestBody {
         this.createOrganizationsLimit = createOrganizationsLimit;
         this.createdAt = createdAt;
         this.bypassClientTrust = bypassClientTrust;
+        this.appReviewAccount = appReviewAccount;
         this.banned = banned;
         this.locked = locked;
     }
     
     public CreateUserRequestBody() {
         this(JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
-            JsonNullable.undefined(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.empty(), Optional.empty(),
-            JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
-            Optional.empty(), JsonNullable.undefined(), JsonNullable.undefined(),
             JsonNullable.undefined(), JsonNullable.undefined(), Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty(), JsonNullable.undefined(), JsonNullable.undefined(),
+            JsonNullable.undefined(), Optional.empty(), JsonNullable.undefined(),
+            JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
+            Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty(), JsonNullable.undefined(), JsonNullable.undefined(),
             JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
             JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
-            JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
-            JsonNullable.undefined());
+            JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined());
     }
 
     /**
@@ -449,6 +473,15 @@ public class CreateUserRequestBody {
     @JsonIgnore
     public JsonNullable<String> locale() {
         return locale;
+    }
+
+    /**
+     * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+     * clear it and allow automatic capture on a later trusted sign-in.
+     */
+    @JsonIgnore
+    public JsonNullable<String> timezone() {
+        return timezone;
     }
 
     /**
@@ -726,6 +759,17 @@ public class CreateUserRequestBody {
     }
 
     /**
+     * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+     * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+     * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+     * that does not require multi-factor authentication.
+     */
+    @JsonIgnore
+    public JsonNullable<Boolean> appReviewAccount() {
+        return appReviewAccount;
+    }
+
+    /**
      * When set to `true`, the user is created already banned and cannot sign in.
      * Requires the same plan support as the ban user endpoint.
      */
@@ -819,6 +863,26 @@ public class CreateUserRequestBody {
     public CreateUserRequestBody withLocale(JsonNullable<String> locale) {
         Utils.checkNotNull(locale, "locale");
         this.locale = locale;
+        return this;
+    }
+
+    /**
+     * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+     * clear it and allow automatic capture on a later trusted sign-in.
+     */
+    public CreateUserRequestBody withTimezone(String timezone) {
+        Utils.checkNotNull(timezone, "timezone");
+        this.timezone = JsonNullable.of(timezone);
+        return this;
+    }
+
+    /**
+     * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+     * clear it and allow automatic capture on a later trusted sign-in.
+     */
+    public CreateUserRequestBody withTimezone(JsonNullable<String> timezone) {
+        Utils.checkNotNull(timezone, "timezone");
+        this.timezone = timezone;
         return this;
     }
 
@@ -1413,6 +1477,30 @@ public class CreateUserRequestBody {
     }
 
     /**
+     * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+     * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+     * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+     * that does not require multi-factor authentication.
+     */
+    public CreateUserRequestBody withAppReviewAccount(boolean appReviewAccount) {
+        Utils.checkNotNull(appReviewAccount, "appReviewAccount");
+        this.appReviewAccount = JsonNullable.of(appReviewAccount);
+        return this;
+    }
+
+    /**
+     * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+     * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+     * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+     * that does not require multi-factor authentication.
+     */
+    public CreateUserRequestBody withAppReviewAccount(JsonNullable<Boolean> appReviewAccount) {
+        Utils.checkNotNull(appReviewAccount, "appReviewAccount");
+        this.appReviewAccount = appReviewAccount;
+        return this;
+    }
+
+    /**
      * When set to `true`, the user is created already banned and cannot sign in.
      * Requires the same plan support as the ban user endpoint.
      */
@@ -1466,6 +1554,7 @@ public class CreateUserRequestBody {
             Utils.enhancedDeepEquals(this.firstName, other.firstName) &&
             Utils.enhancedDeepEquals(this.lastName, other.lastName) &&
             Utils.enhancedDeepEquals(this.locale, other.locale) &&
+            Utils.enhancedDeepEquals(this.timezone, other.timezone) &&
             Utils.enhancedDeepEquals(this.emailAddress, other.emailAddress) &&
             Utils.enhancedDeepEquals(this.emailAddressIdentificationStatus, other.emailAddressIdentificationStatus) &&
             Utils.enhancedDeepEquals(this.phoneNumber, other.phoneNumber) &&
@@ -1491,6 +1580,7 @@ public class CreateUserRequestBody {
             Utils.enhancedDeepEquals(this.createOrganizationsLimit, other.createOrganizationsLimit) &&
             Utils.enhancedDeepEquals(this.createdAt, other.createdAt) &&
             Utils.enhancedDeepEquals(this.bypassClientTrust, other.bypassClientTrust) &&
+            Utils.enhancedDeepEquals(this.appReviewAccount, other.appReviewAccount) &&
             Utils.enhancedDeepEquals(this.banned, other.banned) &&
             Utils.enhancedDeepEquals(this.locked, other.locked);
     }
@@ -1499,16 +1589,16 @@ public class CreateUserRequestBody {
     public int hashCode() {
         return Utils.enhancedHash(
             externalId, firstName, lastName,
-            locale, emailAddress, emailAddressIdentificationStatus,
-            phoneNumber, phoneNumberIdentificationStatus, web3Wallet,
-            username, password, passwordDigest,
-            passwordHasher, skipPasswordChecks, skipPasswordRequirement,
-            skipRestrictionChecks, totpSecret, backupCodes,
-            publicMetadata, privateMetadata, unsafeMetadata,
-            deleteSelfEnabled, legalAcceptedAt, skipLegalChecks,
-            skipUserRequirement, createOrganizationEnabled, createOrganizationsLimit,
-            createdAt, bypassClientTrust, banned,
-            locked);
+            locale, timezone, emailAddress,
+            emailAddressIdentificationStatus, phoneNumber, phoneNumberIdentificationStatus,
+            web3Wallet, username, password,
+            passwordDigest, passwordHasher, skipPasswordChecks,
+            skipPasswordRequirement, skipRestrictionChecks, totpSecret,
+            backupCodes, publicMetadata, privateMetadata,
+            unsafeMetadata, deleteSelfEnabled, legalAcceptedAt,
+            skipLegalChecks, skipUserRequirement, createOrganizationEnabled,
+            createOrganizationsLimit, createdAt, bypassClientTrust,
+            appReviewAccount, banned, locked);
     }
     
     @Override
@@ -1518,6 +1608,7 @@ public class CreateUserRequestBody {
                 "firstName", firstName,
                 "lastName", lastName,
                 "locale", locale,
+                "timezone", timezone,
                 "emailAddress", emailAddress,
                 "emailAddressIdentificationStatus", emailAddressIdentificationStatus,
                 "phoneNumber", phoneNumber,
@@ -1543,6 +1634,7 @@ public class CreateUserRequestBody {
                 "createOrganizationsLimit", createOrganizationsLimit,
                 "createdAt", createdAt,
                 "bypassClientTrust", bypassClientTrust,
+                "appReviewAccount", appReviewAccount,
                 "banned", banned,
                 "locked", locked);
     }
@@ -1557,6 +1649,8 @@ public class CreateUserRequestBody {
         private JsonNullable<String> lastName = JsonNullable.undefined();
 
         private JsonNullable<String> locale = JsonNullable.undefined();
+
+        private JsonNullable<String> timezone = JsonNullable.undefined();
 
         private Optional<? extends List<String>> emailAddress = Optional.empty();
 
@@ -1607,6 +1701,8 @@ public class CreateUserRequestBody {
         private JsonNullable<String> createdAt = JsonNullable.undefined();
 
         private JsonNullable<Boolean> bypassClientTrust = JsonNullable.undefined();
+
+        private JsonNullable<Boolean> appReviewAccount = JsonNullable.undefined();
 
         private JsonNullable<Boolean> banned = JsonNullable.undefined();
 
@@ -1691,6 +1787,27 @@ public class CreateUserRequestBody {
         public Builder locale(JsonNullable<String> locale) {
             Utils.checkNotNull(locale, "locale");
             this.locale = locale;
+            return this;
+        }
+
+
+        /**
+         * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+         * clear it and allow automatic capture on a later trusted sign-in.
+         */
+        public Builder timezone(String timezone) {
+            Utils.checkNotNull(timezone, "timezone");
+            this.timezone = JsonNullable.of(timezone);
+            return this;
+        }
+
+        /**
+         * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+         * clear it and allow automatic capture on a later trusted sign-in.
+         */
+        public Builder timezone(JsonNullable<String> timezone) {
+            Utils.checkNotNull(timezone, "timezone");
+            this.timezone = timezone;
             return this;
         }
 
@@ -2301,6 +2418,31 @@ public class CreateUserRequestBody {
 
 
         /**
+         * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+         * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+         * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+         * that does not require multi-factor authentication.
+         */
+        public Builder appReviewAccount(boolean appReviewAccount) {
+            Utils.checkNotNull(appReviewAccount, "appReviewAccount");
+            this.appReviewAccount = JsonNullable.of(appReviewAccount);
+            return this;
+        }
+
+        /**
+         * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+         * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+         * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+         * that does not require multi-factor authentication.
+         */
+        public Builder appReviewAccount(JsonNullable<Boolean> appReviewAccount) {
+            Utils.checkNotNull(appReviewAccount, "appReviewAccount");
+            this.appReviewAccount = appReviewAccount;
+            return this;
+        }
+
+
+        /**
          * When set to `true`, the user is created already banned and cannot sign in.
          * Requires the same plan support as the ban user endpoint.
          */
@@ -2345,16 +2487,16 @@ public class CreateUserRequestBody {
 
             return new CreateUserRequestBody(
                 externalId, firstName, lastName,
-                locale, emailAddress, emailAddressIdentificationStatus,
-                phoneNumber, phoneNumberIdentificationStatus, web3Wallet,
-                username, password, passwordDigest,
-                passwordHasher, skipPasswordChecks, skipPasswordRequirement,
-                skipRestrictionChecks, totpSecret, backupCodes,
-                publicMetadata, privateMetadata, unsafeMetadata,
-                deleteSelfEnabled, legalAcceptedAt, skipLegalChecks,
-                skipUserRequirement, createOrganizationEnabled, createOrganizationsLimit,
-                createdAt, bypassClientTrust, banned,
-                locked);
+                locale, timezone, emailAddress,
+                emailAddressIdentificationStatus, phoneNumber, phoneNumberIdentificationStatus,
+                web3Wallet, username, password,
+                passwordDigest, passwordHasher, skipPasswordChecks,
+                skipPasswordRequirement, skipRestrictionChecks, totpSecret,
+                backupCodes, publicMetadata, privateMetadata,
+                unsafeMetadata, deleteSelfEnabled, legalAcceptedAt,
+                skipLegalChecks, skipUserRequirement, createOrganizationEnabled,
+                createOrganizationsLimit, createdAt, bypassClientTrust,
+                appReviewAccount, banned, locked);
         }
 
     }

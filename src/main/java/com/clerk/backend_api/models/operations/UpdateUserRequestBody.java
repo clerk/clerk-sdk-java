@@ -12,6 +12,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.type.TypeReference;
 import java.lang.Boolean;
+import java.lang.Deprecated;
 import java.lang.Long;
 import java.lang.Override;
 import java.lang.String;
@@ -50,6 +51,14 @@ public class UpdateUserRequestBody {
     @JsonInclude(Include.NON_ABSENT)
     @JsonProperty("locale")
     private JsonNullable<String> locale;
+
+    /**
+     * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+     * clear it and allow automatic capture on a later trusted sign-in.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("timezone")
+    private JsonNullable<String> timezone;
 
     /**
      * The ID of the email address to set as primary.
@@ -156,6 +165,27 @@ public class UpdateUserRequestBody {
     private JsonNullable<Boolean> signOutOfOtherSessions;
 
     /**
+     * When set to `true`, also forgets all of the user's devices.
+     * The user's next sign-in on any device counts as a new device. It can require a Device Trust
+     * challenge, and Clerk can send the new device email.
+     * This parameter can only be used when providing a `password` or `password_digest` and setting
+     * `sign_out_of_other_sessions` to `true`. Otherwise, a 422 is returned and the user is not updated.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("reset_device_trust")
+    private JsonNullable<Boolean> resetDeviceTrust;
+
+    /**
+     * Use `reset_device_trust` instead. The devices are forgotten when either parameter is `true`.
+     * 
+     * @deprecated field: This will be removed in a future release, please migrate away from it as soon as possible.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("reset_client_trust")
+    @Deprecated
+    private JsonNullable<Boolean> resetClientTrust;
+
+    /**
      * In case TOTP is configured on the instance, you can provide the secret to enable it on the specific
      * user without the need to reset it.
      */
@@ -221,12 +251,23 @@ public class UpdateUserRequestBody {
     @JsonProperty("bypass_client_trust")
     private JsonNullable<Boolean> bypassClientTrust;
 
+    /**
+     * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+     * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+     * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+     * that does not require multi-factor authentication.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("app_review_account")
+    private JsonNullable<Boolean> appReviewAccount;
+
     @JsonCreator
     public UpdateUserRequestBody(
             @JsonProperty("external_id") JsonNullable<String> externalId,
             @JsonProperty("first_name") JsonNullable<String> firstName,
             @JsonProperty("last_name") JsonNullable<String> lastName,
             @JsonProperty("locale") JsonNullable<String> locale,
+            @JsonProperty("timezone") JsonNullable<String> timezone,
             @JsonProperty("primary_email_address_id") JsonNullable<String> primaryEmailAddressId,
             @JsonProperty("notify_primary_email_address_changed") JsonNullable<Boolean> notifyPrimaryEmailAddressChanged,
             @JsonProperty("primary_phone_number_id") JsonNullable<String> primaryPhoneNumberId,
@@ -238,6 +279,8 @@ public class UpdateUserRequestBody {
             @JsonProperty("password_hasher") Optional<String> passwordHasher,
             @JsonProperty("skip_password_checks") JsonNullable<Boolean> skipPasswordChecks,
             @JsonProperty("sign_out_of_other_sessions") JsonNullable<Boolean> signOutOfOtherSessions,
+            @JsonProperty("reset_device_trust") JsonNullable<Boolean> resetDeviceTrust,
+            @JsonProperty("reset_client_trust") JsonNullable<Boolean> resetClientTrust,
             @JsonProperty("totp_secret") JsonNullable<String> totpSecret,
             @JsonProperty("backup_codes") Optional<? extends List<String>> backupCodes,
             @JsonProperty("delete_self_enabled") JsonNullable<Boolean> deleteSelfEnabled,
@@ -246,11 +289,13 @@ public class UpdateUserRequestBody {
             @JsonProperty("skip_legal_checks") JsonNullable<Boolean> skipLegalChecks,
             @JsonProperty("create_organizations_limit") JsonNullable<Long> createOrganizationsLimit,
             @JsonProperty("created_at") JsonNullable<String> createdAt,
-            @JsonProperty("bypass_client_trust") JsonNullable<Boolean> bypassClientTrust) {
+            @JsonProperty("bypass_client_trust") JsonNullable<Boolean> bypassClientTrust,
+            @JsonProperty("app_review_account") JsonNullable<Boolean> appReviewAccount) {
         Utils.checkNotNull(externalId, "externalId");
         Utils.checkNotNull(firstName, "firstName");
         Utils.checkNotNull(lastName, "lastName");
         Utils.checkNotNull(locale, "locale");
+        Utils.checkNotNull(timezone, "timezone");
         Utils.checkNotNull(primaryEmailAddressId, "primaryEmailAddressId");
         Utils.checkNotNull(notifyPrimaryEmailAddressChanged, "notifyPrimaryEmailAddressChanged");
         Utils.checkNotNull(primaryPhoneNumberId, "primaryPhoneNumberId");
@@ -262,6 +307,8 @@ public class UpdateUserRequestBody {
         Utils.checkNotNull(passwordHasher, "passwordHasher");
         Utils.checkNotNull(skipPasswordChecks, "skipPasswordChecks");
         Utils.checkNotNull(signOutOfOtherSessions, "signOutOfOtherSessions");
+        Utils.checkNotNull(resetDeviceTrust, "resetDeviceTrust");
+        Utils.checkNotNull(resetClientTrust, "resetClientTrust");
         Utils.checkNotNull(totpSecret, "totpSecret");
         Utils.checkNotNull(backupCodes, "backupCodes");
         Utils.checkNotNull(deleteSelfEnabled, "deleteSelfEnabled");
@@ -271,10 +318,12 @@ public class UpdateUserRequestBody {
         Utils.checkNotNull(createOrganizationsLimit, "createOrganizationsLimit");
         Utils.checkNotNull(createdAt, "createdAt");
         Utils.checkNotNull(bypassClientTrust, "bypassClientTrust");
+        Utils.checkNotNull(appReviewAccount, "appReviewAccount");
         this.externalId = externalId;
         this.firstName = firstName;
         this.lastName = lastName;
         this.locale = locale;
+        this.timezone = timezone;
         this.primaryEmailAddressId = primaryEmailAddressId;
         this.notifyPrimaryEmailAddressChanged = notifyPrimaryEmailAddressChanged;
         this.primaryPhoneNumberId = primaryPhoneNumberId;
@@ -286,6 +335,8 @@ public class UpdateUserRequestBody {
         this.passwordHasher = passwordHasher;
         this.skipPasswordChecks = skipPasswordChecks;
         this.signOutOfOtherSessions = signOutOfOtherSessions;
+        this.resetDeviceTrust = resetDeviceTrust;
+        this.resetClientTrust = resetClientTrust;
         this.totpSecret = totpSecret;
         this.backupCodes = backupCodes;
         this.deleteSelfEnabled = deleteSelfEnabled;
@@ -295,17 +346,20 @@ public class UpdateUserRequestBody {
         this.createOrganizationsLimit = createOrganizationsLimit;
         this.createdAt = createdAt;
         this.bypassClientTrust = bypassClientTrust;
+        this.appReviewAccount = appReviewAccount;
     }
     
     public UpdateUserRequestBody() {
         this(JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
             JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
             JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
-            JsonNullable.undefined(), JsonNullable.undefined(), Optional.empty(),
-            Optional.empty(), JsonNullable.undefined(), JsonNullable.undefined(),
+            JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
+            Optional.empty(), Optional.empty(), JsonNullable.undefined(),
+            JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
             JsonNullable.undefined(), Optional.empty(), JsonNullable.undefined(),
             JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
-            JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined());
+            JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
+            JsonNullable.undefined());
     }
 
     /**
@@ -339,6 +393,15 @@ public class UpdateUserRequestBody {
     @JsonIgnore
     public JsonNullable<String> locale() {
         return locale;
+    }
+
+    /**
+     * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+     * clear it and allow automatic capture on a later trusted sign-in.
+     */
+    @JsonIgnore
+    public JsonNullable<String> timezone() {
+        return timezone;
     }
 
     /**
@@ -457,6 +520,29 @@ public class UpdateUserRequestBody {
     }
 
     /**
+     * When set to `true`, also forgets all of the user's devices.
+     * The user's next sign-in on any device counts as a new device. It can require a Device Trust
+     * challenge, and Clerk can send the new device email.
+     * This parameter can only be used when providing a `password` or `password_digest` and setting
+     * `sign_out_of_other_sessions` to `true`. Otherwise, a 422 is returned and the user is not updated.
+     */
+    @JsonIgnore
+    public JsonNullable<Boolean> resetDeviceTrust() {
+        return resetDeviceTrust;
+    }
+
+    /**
+     * Use `reset_device_trust` instead. The devices are forgotten when either parameter is `true`.
+     * 
+     * @deprecated field: This will be removed in a future release, please migrate away from it as soon as possible.
+     */
+    @Deprecated
+    @JsonIgnore
+    public JsonNullable<Boolean> resetClientTrust() {
+        return resetClientTrust;
+    }
+
+    /**
      * In case TOTP is configured on the instance, you can provide the secret to enable it on the specific
      * user without the need to reset it.
      */
@@ -530,6 +616,17 @@ public class UpdateUserRequestBody {
     @JsonIgnore
     public JsonNullable<Boolean> bypassClientTrust() {
         return bypassClientTrust;
+    }
+
+    /**
+     * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+     * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+     * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+     * that does not require multi-factor authentication.
+     */
+    @JsonIgnore
+    public JsonNullable<Boolean> appReviewAccount() {
+        return appReviewAccount;
     }
 
     public static Builder builder() {
@@ -608,6 +705,26 @@ public class UpdateUserRequestBody {
     public UpdateUserRequestBody withLocale(JsonNullable<String> locale) {
         Utils.checkNotNull(locale, "locale");
         this.locale = locale;
+        return this;
+    }
+
+    /**
+     * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+     * clear it and allow automatic capture on a later trusted sign-in.
+     */
+    public UpdateUserRequestBody withTimezone(String timezone) {
+        Utils.checkNotNull(timezone, "timezone");
+        this.timezone = JsonNullable.of(timezone);
+        return this;
+    }
+
+    /**
+     * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+     * clear it and allow automatic capture on a later trusted sign-in.
+     */
+    public UpdateUserRequestBody withTimezone(JsonNullable<String> timezone) {
+        Utils.checkNotNull(timezone, "timezone");
+        this.timezone = timezone;
         return this;
     }
 
@@ -866,6 +983,56 @@ public class UpdateUserRequestBody {
     }
 
     /**
+     * When set to `true`, also forgets all of the user's devices.
+     * The user's next sign-in on any device counts as a new device. It can require a Device Trust
+     * challenge, and Clerk can send the new device email.
+     * This parameter can only be used when providing a `password` or `password_digest` and setting
+     * `sign_out_of_other_sessions` to `true`. Otherwise, a 422 is returned and the user is not updated.
+     */
+    public UpdateUserRequestBody withResetDeviceTrust(boolean resetDeviceTrust) {
+        Utils.checkNotNull(resetDeviceTrust, "resetDeviceTrust");
+        this.resetDeviceTrust = JsonNullable.of(resetDeviceTrust);
+        return this;
+    }
+
+    /**
+     * When set to `true`, also forgets all of the user's devices.
+     * The user's next sign-in on any device counts as a new device. It can require a Device Trust
+     * challenge, and Clerk can send the new device email.
+     * This parameter can only be used when providing a `password` or `password_digest` and setting
+     * `sign_out_of_other_sessions` to `true`. Otherwise, a 422 is returned and the user is not updated.
+     */
+    public UpdateUserRequestBody withResetDeviceTrust(JsonNullable<Boolean> resetDeviceTrust) {
+        Utils.checkNotNull(resetDeviceTrust, "resetDeviceTrust");
+        this.resetDeviceTrust = resetDeviceTrust;
+        return this;
+    }
+
+    /**
+     * Use `reset_device_trust` instead. The devices are forgotten when either parameter is `true`.
+     * 
+     * @deprecated field: This will be removed in a future release, please migrate away from it as soon as possible.
+     */
+    @Deprecated
+    public UpdateUserRequestBody withResetClientTrust(boolean resetClientTrust) {
+        Utils.checkNotNull(resetClientTrust, "resetClientTrust");
+        this.resetClientTrust = JsonNullable.of(resetClientTrust);
+        return this;
+    }
+
+    /**
+     * Use `reset_device_trust` instead. The devices are forgotten when either parameter is `true`.
+     * 
+     * @deprecated field: This will be removed in a future release, please migrate away from it as soon as possible.
+     */
+    @Deprecated
+    public UpdateUserRequestBody withResetClientTrust(JsonNullable<Boolean> resetClientTrust) {
+        Utils.checkNotNull(resetClientTrust, "resetClientTrust");
+        this.resetClientTrust = resetClientTrust;
+        return this;
+    }
+
+    /**
      * In case TOTP is configured on the instance, you can provide the secret to enable it on the specific
      * user without the need to reset it.
      */
@@ -1034,6 +1201,30 @@ public class UpdateUserRequestBody {
         return this;
     }
 
+    /**
+     * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+     * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+     * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+     * that does not require multi-factor authentication.
+     */
+    public UpdateUserRequestBody withAppReviewAccount(boolean appReviewAccount) {
+        Utils.checkNotNull(appReviewAccount, "appReviewAccount");
+        this.appReviewAccount = JsonNullable.of(appReviewAccount);
+        return this;
+    }
+
+    /**
+     * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+     * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+     * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+     * that does not require multi-factor authentication.
+     */
+    public UpdateUserRequestBody withAppReviewAccount(JsonNullable<Boolean> appReviewAccount) {
+        Utils.checkNotNull(appReviewAccount, "appReviewAccount");
+        this.appReviewAccount = appReviewAccount;
+        return this;
+    }
+
     @Override
     public boolean equals(java.lang.Object o) {
         if (this == o) {
@@ -1048,6 +1239,7 @@ public class UpdateUserRequestBody {
             Utils.enhancedDeepEquals(this.firstName, other.firstName) &&
             Utils.enhancedDeepEquals(this.lastName, other.lastName) &&
             Utils.enhancedDeepEquals(this.locale, other.locale) &&
+            Utils.enhancedDeepEquals(this.timezone, other.timezone) &&
             Utils.enhancedDeepEquals(this.primaryEmailAddressId, other.primaryEmailAddressId) &&
             Utils.enhancedDeepEquals(this.notifyPrimaryEmailAddressChanged, other.notifyPrimaryEmailAddressChanged) &&
             Utils.enhancedDeepEquals(this.primaryPhoneNumberId, other.primaryPhoneNumberId) &&
@@ -1059,6 +1251,8 @@ public class UpdateUserRequestBody {
             Utils.enhancedDeepEquals(this.passwordHasher, other.passwordHasher) &&
             Utils.enhancedDeepEquals(this.skipPasswordChecks, other.skipPasswordChecks) &&
             Utils.enhancedDeepEquals(this.signOutOfOtherSessions, other.signOutOfOtherSessions) &&
+            Utils.enhancedDeepEquals(this.resetDeviceTrust, other.resetDeviceTrust) &&
+            Utils.enhancedDeepEquals(this.resetClientTrust, other.resetClientTrust) &&
             Utils.enhancedDeepEquals(this.totpSecret, other.totpSecret) &&
             Utils.enhancedDeepEquals(this.backupCodes, other.backupCodes) &&
             Utils.enhancedDeepEquals(this.deleteSelfEnabled, other.deleteSelfEnabled) &&
@@ -1067,20 +1261,23 @@ public class UpdateUserRequestBody {
             Utils.enhancedDeepEquals(this.skipLegalChecks, other.skipLegalChecks) &&
             Utils.enhancedDeepEquals(this.createOrganizationsLimit, other.createOrganizationsLimit) &&
             Utils.enhancedDeepEquals(this.createdAt, other.createdAt) &&
-            Utils.enhancedDeepEquals(this.bypassClientTrust, other.bypassClientTrust);
+            Utils.enhancedDeepEquals(this.bypassClientTrust, other.bypassClientTrust) &&
+            Utils.enhancedDeepEquals(this.appReviewAccount, other.appReviewAccount);
     }
     
     @Override
     public int hashCode() {
         return Utils.enhancedHash(
             externalId, firstName, lastName,
-            locale, primaryEmailAddressId, notifyPrimaryEmailAddressChanged,
-            primaryPhoneNumberId, primaryWeb3WalletId, username,
-            profileImageId, password, passwordDigest,
-            passwordHasher, skipPasswordChecks, signOutOfOtherSessions,
+            locale, timezone, primaryEmailAddressId,
+            notifyPrimaryEmailAddressChanged, primaryPhoneNumberId, primaryWeb3WalletId,
+            username, profileImageId, password,
+            passwordDigest, passwordHasher, skipPasswordChecks,
+            signOutOfOtherSessions, resetDeviceTrust, resetClientTrust,
             totpSecret, backupCodes, deleteSelfEnabled,
             createOrganizationEnabled, legalAcceptedAt, skipLegalChecks,
-            createOrganizationsLimit, createdAt, bypassClientTrust);
+            createOrganizationsLimit, createdAt, bypassClientTrust,
+            appReviewAccount);
     }
     
     @Override
@@ -1090,6 +1287,7 @@ public class UpdateUserRequestBody {
                 "firstName", firstName,
                 "lastName", lastName,
                 "locale", locale,
+                "timezone", timezone,
                 "primaryEmailAddressId", primaryEmailAddressId,
                 "notifyPrimaryEmailAddressChanged", notifyPrimaryEmailAddressChanged,
                 "primaryPhoneNumberId", primaryPhoneNumberId,
@@ -1101,6 +1299,8 @@ public class UpdateUserRequestBody {
                 "passwordHasher", passwordHasher,
                 "skipPasswordChecks", skipPasswordChecks,
                 "signOutOfOtherSessions", signOutOfOtherSessions,
+                "resetDeviceTrust", resetDeviceTrust,
+                "resetClientTrust", resetClientTrust,
                 "totpSecret", totpSecret,
                 "backupCodes", backupCodes,
                 "deleteSelfEnabled", deleteSelfEnabled,
@@ -1109,7 +1309,8 @@ public class UpdateUserRequestBody {
                 "skipLegalChecks", skipLegalChecks,
                 "createOrganizationsLimit", createOrganizationsLimit,
                 "createdAt", createdAt,
-                "bypassClientTrust", bypassClientTrust);
+                "bypassClientTrust", bypassClientTrust,
+                "appReviewAccount", appReviewAccount);
     }
 
     @SuppressWarnings("UnusedReturnValue")
@@ -1122,6 +1323,8 @@ public class UpdateUserRequestBody {
         private JsonNullable<String> lastName = JsonNullable.undefined();
 
         private JsonNullable<String> locale = JsonNullable.undefined();
+
+        private JsonNullable<String> timezone = JsonNullable.undefined();
 
         private JsonNullable<String> primaryEmailAddressId = JsonNullable.undefined();
 
@@ -1145,6 +1348,11 @@ public class UpdateUserRequestBody {
 
         private JsonNullable<Boolean> signOutOfOtherSessions = JsonNullable.undefined();
 
+        private JsonNullable<Boolean> resetDeviceTrust = JsonNullable.undefined();
+
+        @Deprecated
+        private JsonNullable<Boolean> resetClientTrust = JsonNullable.undefined();
+
         private JsonNullable<String> totpSecret = JsonNullable.undefined();
 
         private Optional<? extends List<String>> backupCodes = Optional.empty();
@@ -1162,6 +1370,8 @@ public class UpdateUserRequestBody {
         private JsonNullable<String> createdAt = JsonNullable.undefined();
 
         private JsonNullable<Boolean> bypassClientTrust = JsonNullable.undefined();
+
+        private JsonNullable<Boolean> appReviewAccount = JsonNullable.undefined();
 
         private Builder() {
           // force use of static builder() method
@@ -1242,6 +1452,27 @@ public class UpdateUserRequestBody {
         public Builder locale(JsonNullable<String> locale) {
             Utils.checkNotNull(locale, "locale");
             this.locale = locale;
+            return this;
+        }
+
+
+        /**
+         * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+         * clear it and allow automatic capture on a later trusted sign-in.
+         */
+        public Builder timezone(String timezone) {
+            Utils.checkNotNull(timezone, "timezone");
+            this.timezone = JsonNullable.of(timezone);
+            return this;
+        }
+
+        /**
+         * The IANA timezone to assign to the user (e.g., "America/New_York", "Europe/Paris"). Set to null to
+         * clear it and allow automatic capture on a later trusted sign-in.
+         */
+        public Builder timezone(JsonNullable<String> timezone) {
+            Utils.checkNotNull(timezone, "timezone");
+            this.timezone = timezone;
             return this;
         }
 
@@ -1510,6 +1741,58 @@ public class UpdateUserRequestBody {
 
 
         /**
+         * When set to `true`, also forgets all of the user's devices.
+         * The user's next sign-in on any device counts as a new device. It can require a Device Trust
+         * challenge, and Clerk can send the new device email.
+         * This parameter can only be used when providing a `password` or `password_digest` and setting
+         * `sign_out_of_other_sessions` to `true`. Otherwise, a 422 is returned and the user is not updated.
+         */
+        public Builder resetDeviceTrust(boolean resetDeviceTrust) {
+            Utils.checkNotNull(resetDeviceTrust, "resetDeviceTrust");
+            this.resetDeviceTrust = JsonNullable.of(resetDeviceTrust);
+            return this;
+        }
+
+        /**
+         * When set to `true`, also forgets all of the user's devices.
+         * The user's next sign-in on any device counts as a new device. It can require a Device Trust
+         * challenge, and Clerk can send the new device email.
+         * This parameter can only be used when providing a `password` or `password_digest` and setting
+         * `sign_out_of_other_sessions` to `true`. Otherwise, a 422 is returned and the user is not updated.
+         */
+        public Builder resetDeviceTrust(JsonNullable<Boolean> resetDeviceTrust) {
+            Utils.checkNotNull(resetDeviceTrust, "resetDeviceTrust");
+            this.resetDeviceTrust = resetDeviceTrust;
+            return this;
+        }
+
+
+        /**
+         * Use `reset_device_trust` instead. The devices are forgotten when either parameter is `true`.
+         * 
+         * @deprecated field: This will be removed in a future release, please migrate away from it as soon as possible.
+         */
+        @Deprecated
+        public Builder resetClientTrust(boolean resetClientTrust) {
+            Utils.checkNotNull(resetClientTrust, "resetClientTrust");
+            this.resetClientTrust = JsonNullable.of(resetClientTrust);
+            return this;
+        }
+
+        /**
+         * Use `reset_device_trust` instead. The devices are forgotten when either parameter is `true`.
+         * 
+         * @deprecated field: This will be removed in a future release, please migrate away from it as soon as possible.
+         */
+        @Deprecated
+        public Builder resetClientTrust(JsonNullable<Boolean> resetClientTrust) {
+            Utils.checkNotNull(resetClientTrust, "resetClientTrust");
+            this.resetClientTrust = resetClientTrust;
+            return this;
+        }
+
+
+        /**
          * In case TOTP is configured on the instance, you can provide the secret to enable it on the specific
          * user without the need to reset it.
          */
@@ -1685,6 +1968,31 @@ public class UpdateUserRequestBody {
             return this;
         }
 
+
+        /**
+         * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+         * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+         * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+         * that does not require multi-factor authentication.
+         */
+        public Builder appReviewAccount(boolean appReviewAccount) {
+            Utils.checkNotNull(appReviewAccount, "appReviewAccount");
+            this.appReviewAccount = JsonNullable.of(appReviewAccount);
+            return this;
+        }
+
+        /**
+         * When set to `true`, the user can sign in with a password on an instance with the Native API on, even
+         * when password sign-in is off, and skips Device Trust checks. Use it for the account you give App
+         * Store and Google Play reviewers. Turning it on requires the Native API, a password, and an instance
+         * that does not require multi-factor authentication.
+         */
+        public Builder appReviewAccount(JsonNullable<Boolean> appReviewAccount) {
+            Utils.checkNotNull(appReviewAccount, "appReviewAccount");
+            this.appReviewAccount = appReviewAccount;
+            return this;
+        }
+
         public UpdateUserRequestBody build() {
             if (notifyPrimaryEmailAddressChanged == null) {
                 notifyPrimaryEmailAddressChanged = _SINGLETON_VALUE_NotifyPrimaryEmailAddressChanged.value();
@@ -1692,13 +2000,15 @@ public class UpdateUserRequestBody {
 
             return new UpdateUserRequestBody(
                 externalId, firstName, lastName,
-                locale, primaryEmailAddressId, notifyPrimaryEmailAddressChanged,
-                primaryPhoneNumberId, primaryWeb3WalletId, username,
-                profileImageId, password, passwordDigest,
-                passwordHasher, skipPasswordChecks, signOutOfOtherSessions,
+                locale, timezone, primaryEmailAddressId,
+                notifyPrimaryEmailAddressChanged, primaryPhoneNumberId, primaryWeb3WalletId,
+                username, profileImageId, password,
+                passwordDigest, passwordHasher, skipPasswordChecks,
+                signOutOfOtherSessions, resetDeviceTrust, resetClientTrust,
                 totpSecret, backupCodes, deleteSelfEnabled,
                 createOrganizationEnabled, legalAcceptedAt, skipLegalChecks,
-                createOrganizationsLimit, createdAt, bypassClientTrust);
+                createOrganizationsLimit, createdAt, bypassClientTrust,
+                appReviewAccount);
         }
 
 
