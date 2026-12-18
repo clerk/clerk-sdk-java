@@ -10,10 +10,12 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.lang.Boolean;
+import java.lang.Long;
 import java.lang.Override;
 import java.lang.String;
 import java.lang.SuppressWarnings;
 import java.util.List;
+import java.util.Optional;
 import org.openapitools.jackson.nullable.JsonNullable;
 
 
@@ -24,6 +26,15 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
     @JsonInclude(Include.NON_ABSENT)
     @JsonProperty("dynamic_oauth_client_registration")
     private JsonNullable<Boolean> dynamicOauthClientRegistration;
+
+    /**
+     * Administrator-selected scope ceiling for dynamically registered and automatically admitted CIMD
+     * clients. Null preserves registered client limits; defaults must be a subset. Fresh user consent is
+     * required for expansion.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("dynamic_client_allowed_scopes")
+    private JsonNullable<? extends List<String>> dynamicClientAllowedScopes;
 
     /**
      * Default scopes assigned when a dynamically registered or first-contact CIMD client omits `scope`.
@@ -52,11 +63,55 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
     private JsonNullable<Boolean> audClaimEnabled;
 
     /**
+     * Whether refresh grants without a resource can adopt the requested resource when audience claims are
+     * enabled.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("aud_claim_refresh_backfill_enabled")
+    private JsonNullable<Boolean> audClaimRefreshBackfillEnabled;
+
+    /**
      * Whether all new OAuth authorization-code requests must use PKCE with the S256 challenge method.
      */
     @JsonInclude(Include.NON_ABSENT)
     @JsonProperty("pkce_required")
     private JsonNullable<Boolean> pkceRequired;
+
+    /**
+     * Seconds after a refresh during which the refresh token it replaced can be redeemed once more, for a
+     * client that never received the response. Only the token replaced by the most recent refresh is
+     * accepted; older refresh tokens are still treated as reuse. 0 makes refresh tokens strictly single
+     * use.
+     * 
+     * <p>Omit this field to leave the setting unchanged.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("refresh_token_rotation_grace_period")
+    private Optional<Long> refreshTokenRotationGracePeriod;
+
+    /**
+     * Whether an OAuth grant ends once the Clerk Session the user approved it from has ended (sign-out,
+     * expiry, or revocation). Clerk then refuses the grant's refresh token with invalid_grant and revokes
+     * the grant, and refuses its access tokens at the userinfo, introspection, token exchange and access
+     * token verification endpoints. A JWT access token that a resource server verifies on its own stays
+     * valid until it expires.
+     * 
+     * <p>Grants issued before this was recorded, and grants not approved from a Session, are unaffected.
+     * Cannot be enabled for an application on the legacy OAuth 2.0 provider.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("revoke_oauth_grants_on_session_end")
+    private JsonNullable<Boolean> revokeOauthGrantsOnSessionEnd;
+
+    /**
+     * Whether a password change that signs the user out of other sessions also revokes the user's OAuth
+     * grants (authorization codes, refresh tokens, and opaque access tokens). JWT access tokens cannot be
+     * revoked and stay valid until they expire. Requires the new OAuth IdP; applications on the legacy
+     * OAuth 2.0 provider are not affected.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("revoke_oauth_grants_on_password_change")
+    private JsonNullable<Boolean> revokeOauthGrantsOnPasswordChange;
 
     /**
      * Whether the instance advertises support for Client ID Metadata Documents in its OAuth authorization
@@ -85,26 +140,41 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
     @JsonCreator
     public UpdateInstanceOAuthApplicationSettingsRequestBody(
             @JsonProperty("dynamic_oauth_client_registration") JsonNullable<Boolean> dynamicOauthClientRegistration,
+            @JsonProperty("dynamic_client_allowed_scopes") JsonNullable<? extends List<String>> dynamicClientAllowedScopes,
             @JsonProperty("default_scopes") JsonNullable<? extends List<String>> defaultScopes,
             @JsonProperty("oauth_jwt_access_tokens") JsonNullable<Boolean> oauthJwtAccessTokens,
             @JsonProperty("aud_claim_enabled") JsonNullable<Boolean> audClaimEnabled,
+            @JsonProperty("aud_claim_refresh_backfill_enabled") JsonNullable<Boolean> audClaimRefreshBackfillEnabled,
             @JsonProperty("pkce_required") JsonNullable<Boolean> pkceRequired,
+            @JsonProperty("refresh_token_rotation_grace_period") Optional<Long> refreshTokenRotationGracePeriod,
+            @JsonProperty("revoke_oauth_grants_on_session_end") JsonNullable<Boolean> revokeOauthGrantsOnSessionEnd,
+            @JsonProperty("revoke_oauth_grants_on_password_change") JsonNullable<Boolean> revokeOauthGrantsOnPasswordChange,
             @JsonProperty("client_id_metadata_documents_advertised") JsonNullable<Boolean> clientIdMetadataDocumentsAdvertised,
             @JsonProperty("client_id_metadata_documents_only_allow_pre_registered_clients") JsonNullable<Boolean> clientIdMetadataDocumentsOnlyAllowPreRegisteredClients,
             @JsonProperty("client_id_metadata_documents_block_implicitly_allowed_clients") JsonNullable<Boolean> clientIdMetadataDocumentsBlockImplicitlyAllowedClients) {
         Utils.checkNotNull(dynamicOauthClientRegistration, "dynamicOauthClientRegistration");
+        Utils.checkNotNull(dynamicClientAllowedScopes, "dynamicClientAllowedScopes");
         Utils.checkNotNull(defaultScopes, "defaultScopes");
         Utils.checkNotNull(oauthJwtAccessTokens, "oauthJwtAccessTokens");
         Utils.checkNotNull(audClaimEnabled, "audClaimEnabled");
+        Utils.checkNotNull(audClaimRefreshBackfillEnabled, "audClaimRefreshBackfillEnabled");
         Utils.checkNotNull(pkceRequired, "pkceRequired");
+        Utils.checkNotNull(refreshTokenRotationGracePeriod, "refreshTokenRotationGracePeriod");
+        Utils.checkNotNull(revokeOauthGrantsOnSessionEnd, "revokeOauthGrantsOnSessionEnd");
+        Utils.checkNotNull(revokeOauthGrantsOnPasswordChange, "revokeOauthGrantsOnPasswordChange");
         Utils.checkNotNull(clientIdMetadataDocumentsAdvertised, "clientIdMetadataDocumentsAdvertised");
         Utils.checkNotNull(clientIdMetadataDocumentsOnlyAllowPreRegisteredClients, "clientIdMetadataDocumentsOnlyAllowPreRegisteredClients");
         Utils.checkNotNull(clientIdMetadataDocumentsBlockImplicitlyAllowedClients, "clientIdMetadataDocumentsBlockImplicitlyAllowedClients");
         this.dynamicOauthClientRegistration = dynamicOauthClientRegistration;
+        this.dynamicClientAllowedScopes = dynamicClientAllowedScopes;
         this.defaultScopes = defaultScopes;
         this.oauthJwtAccessTokens = oauthJwtAccessTokens;
         this.audClaimEnabled = audClaimEnabled;
+        this.audClaimRefreshBackfillEnabled = audClaimRefreshBackfillEnabled;
         this.pkceRequired = pkceRequired;
+        this.refreshTokenRotationGracePeriod = refreshTokenRotationGracePeriod;
+        this.revokeOauthGrantsOnSessionEnd = revokeOauthGrantsOnSessionEnd;
+        this.revokeOauthGrantsOnPasswordChange = revokeOauthGrantsOnPasswordChange;
         this.clientIdMetadataDocumentsAdvertised = clientIdMetadataDocumentsAdvertised;
         this.clientIdMetadataDocumentsOnlyAllowPreRegisteredClients = clientIdMetadataDocumentsOnlyAllowPreRegisteredClients;
         this.clientIdMetadataDocumentsBlockImplicitlyAllowedClients = clientIdMetadataDocumentsBlockImplicitlyAllowedClients;
@@ -113,7 +183,9 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
     public UpdateInstanceOAuthApplicationSettingsRequestBody() {
         this(JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
             JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
-            JsonNullable.undefined(), JsonNullable.undefined());
+            JsonNullable.undefined(), Optional.empty(), JsonNullable.undefined(),
+            JsonNullable.undefined(), JsonNullable.undefined(), JsonNullable.undefined(),
+            JsonNullable.undefined());
     }
 
     /**
@@ -122,6 +194,17 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
     @JsonIgnore
     public JsonNullable<Boolean> dynamicOauthClientRegistration() {
         return dynamicOauthClientRegistration;
+    }
+
+    /**
+     * Administrator-selected scope ceiling for dynamically registered and automatically admitted CIMD
+     * clients. Null preserves registered client limits; defaults must be a subset. Fresh user consent is
+     * required for expansion.
+     */
+    @SuppressWarnings("unchecked")
+    @JsonIgnore
+    public JsonNullable<List<String>> dynamicClientAllowedScopes() {
+        return (JsonNullable<List<String>>) dynamicClientAllowedScopes;
     }
 
     /**
@@ -155,11 +238,59 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
     }
 
     /**
+     * Whether refresh grants without a resource can adopt the requested resource when audience claims are
+     * enabled.
+     */
+    @JsonIgnore
+    public JsonNullable<Boolean> audClaimRefreshBackfillEnabled() {
+        return audClaimRefreshBackfillEnabled;
+    }
+
+    /**
      * Whether all new OAuth authorization-code requests must use PKCE with the S256 challenge method.
      */
     @JsonIgnore
     public JsonNullable<Boolean> pkceRequired() {
         return pkceRequired;
+    }
+
+    /**
+     * Seconds after a refresh during which the refresh token it replaced can be redeemed once more, for a
+     * client that never received the response. Only the token replaced by the most recent refresh is
+     * accepted; older refresh tokens are still treated as reuse. 0 makes refresh tokens strictly single
+     * use.
+     * 
+     * <p>Omit this field to leave the setting unchanged.
+     */
+    @JsonIgnore
+    public Optional<Long> refreshTokenRotationGracePeriod() {
+        return refreshTokenRotationGracePeriod;
+    }
+
+    /**
+     * Whether an OAuth grant ends once the Clerk Session the user approved it from has ended (sign-out,
+     * expiry, or revocation). Clerk then refuses the grant's refresh token with invalid_grant and revokes
+     * the grant, and refuses its access tokens at the userinfo, introspection, token exchange and access
+     * token verification endpoints. A JWT access token that a resource server verifies on its own stays
+     * valid until it expires.
+     * 
+     * <p>Grants issued before this was recorded, and grants not approved from a Session, are unaffected.
+     * Cannot be enabled for an application on the legacy OAuth 2.0 provider.
+     */
+    @JsonIgnore
+    public JsonNullable<Boolean> revokeOauthGrantsOnSessionEnd() {
+        return revokeOauthGrantsOnSessionEnd;
+    }
+
+    /**
+     * Whether a password change that signs the user out of other sessions also revokes the user's OAuth
+     * grants (authorization codes, refresh tokens, and opaque access tokens). JWT access tokens cannot be
+     * revoked and stay valid until they expire. Requires the new OAuth IdP; applications on the legacy
+     * OAuth 2.0 provider are not affected.
+     */
+    @JsonIgnore
+    public JsonNullable<Boolean> revokeOauthGrantsOnPasswordChange() {
+        return revokeOauthGrantsOnPasswordChange;
     }
 
     /**
@@ -209,6 +340,28 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
     public UpdateInstanceOAuthApplicationSettingsRequestBody withDynamicOauthClientRegistration(JsonNullable<Boolean> dynamicOauthClientRegistration) {
         Utils.checkNotNull(dynamicOauthClientRegistration, "dynamicOauthClientRegistration");
         this.dynamicOauthClientRegistration = dynamicOauthClientRegistration;
+        return this;
+    }
+
+    /**
+     * Administrator-selected scope ceiling for dynamically registered and automatically admitted CIMD
+     * clients. Null preserves registered client limits; defaults must be a subset. Fresh user consent is
+     * required for expansion.
+     */
+    public UpdateInstanceOAuthApplicationSettingsRequestBody withDynamicClientAllowedScopes(List<String> dynamicClientAllowedScopes) {
+        Utils.checkNotNull(dynamicClientAllowedScopes, "dynamicClientAllowedScopes");
+        this.dynamicClientAllowedScopes = JsonNullable.of(dynamicClientAllowedScopes);
+        return this;
+    }
+
+    /**
+     * Administrator-selected scope ceiling for dynamically registered and automatically admitted CIMD
+     * clients. Null preserves registered client limits; defaults must be a subset. Fresh user consent is
+     * required for expansion.
+     */
+    public UpdateInstanceOAuthApplicationSettingsRequestBody withDynamicClientAllowedScopes(JsonNullable<? extends List<String>> dynamicClientAllowedScopes) {
+        Utils.checkNotNull(dynamicClientAllowedScopes, "dynamicClientAllowedScopes");
+        this.dynamicClientAllowedScopes = dynamicClientAllowedScopes;
         return this;
     }
 
@@ -277,6 +430,26 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
     }
 
     /**
+     * Whether refresh grants without a resource can adopt the requested resource when audience claims are
+     * enabled.
+     */
+    public UpdateInstanceOAuthApplicationSettingsRequestBody withAudClaimRefreshBackfillEnabled(boolean audClaimRefreshBackfillEnabled) {
+        Utils.checkNotNull(audClaimRefreshBackfillEnabled, "audClaimRefreshBackfillEnabled");
+        this.audClaimRefreshBackfillEnabled = JsonNullable.of(audClaimRefreshBackfillEnabled);
+        return this;
+    }
+
+    /**
+     * Whether refresh grants without a resource can adopt the requested resource when audience claims are
+     * enabled.
+     */
+    public UpdateInstanceOAuthApplicationSettingsRequestBody withAudClaimRefreshBackfillEnabled(JsonNullable<Boolean> audClaimRefreshBackfillEnabled) {
+        Utils.checkNotNull(audClaimRefreshBackfillEnabled, "audClaimRefreshBackfillEnabled");
+        this.audClaimRefreshBackfillEnabled = audClaimRefreshBackfillEnabled;
+        return this;
+    }
+
+    /**
      * Whether all new OAuth authorization-code requests must use PKCE with the S256 challenge method.
      */
     public UpdateInstanceOAuthApplicationSettingsRequestBody withPkceRequired(boolean pkceRequired) {
@@ -291,6 +464,91 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
     public UpdateInstanceOAuthApplicationSettingsRequestBody withPkceRequired(JsonNullable<Boolean> pkceRequired) {
         Utils.checkNotNull(pkceRequired, "pkceRequired");
         this.pkceRequired = pkceRequired;
+        return this;
+    }
+
+    /**
+     * Seconds after a refresh during which the refresh token it replaced can be redeemed once more, for a
+     * client that never received the response. Only the token replaced by the most recent refresh is
+     * accepted; older refresh tokens are still treated as reuse. 0 makes refresh tokens strictly single
+     * use.
+     * 
+     * <p>Omit this field to leave the setting unchanged.
+     */
+    public UpdateInstanceOAuthApplicationSettingsRequestBody withRefreshTokenRotationGracePeriod(long refreshTokenRotationGracePeriod) {
+        Utils.checkNotNull(refreshTokenRotationGracePeriod, "refreshTokenRotationGracePeriod");
+        this.refreshTokenRotationGracePeriod = Optional.ofNullable(refreshTokenRotationGracePeriod);
+        return this;
+    }
+
+
+    /**
+     * Seconds after a refresh during which the refresh token it replaced can be redeemed once more, for a
+     * client that never received the response. Only the token replaced by the most recent refresh is
+     * accepted; older refresh tokens are still treated as reuse. 0 makes refresh tokens strictly single
+     * use.
+     * 
+     * <p>Omit this field to leave the setting unchanged.
+     */
+    public UpdateInstanceOAuthApplicationSettingsRequestBody withRefreshTokenRotationGracePeriod(Optional<Long> refreshTokenRotationGracePeriod) {
+        Utils.checkNotNull(refreshTokenRotationGracePeriod, "refreshTokenRotationGracePeriod");
+        this.refreshTokenRotationGracePeriod = refreshTokenRotationGracePeriod;
+        return this;
+    }
+
+    /**
+     * Whether an OAuth grant ends once the Clerk Session the user approved it from has ended (sign-out,
+     * expiry, or revocation). Clerk then refuses the grant's refresh token with invalid_grant and revokes
+     * the grant, and refuses its access tokens at the userinfo, introspection, token exchange and access
+     * token verification endpoints. A JWT access token that a resource server verifies on its own stays
+     * valid until it expires.
+     * 
+     * <p>Grants issued before this was recorded, and grants not approved from a Session, are unaffected.
+     * Cannot be enabled for an application on the legacy OAuth 2.0 provider.
+     */
+    public UpdateInstanceOAuthApplicationSettingsRequestBody withRevokeOauthGrantsOnSessionEnd(boolean revokeOauthGrantsOnSessionEnd) {
+        Utils.checkNotNull(revokeOauthGrantsOnSessionEnd, "revokeOauthGrantsOnSessionEnd");
+        this.revokeOauthGrantsOnSessionEnd = JsonNullable.of(revokeOauthGrantsOnSessionEnd);
+        return this;
+    }
+
+    /**
+     * Whether an OAuth grant ends once the Clerk Session the user approved it from has ended (sign-out,
+     * expiry, or revocation). Clerk then refuses the grant's refresh token with invalid_grant and revokes
+     * the grant, and refuses its access tokens at the userinfo, introspection, token exchange and access
+     * token verification endpoints. A JWT access token that a resource server verifies on its own stays
+     * valid until it expires.
+     * 
+     * <p>Grants issued before this was recorded, and grants not approved from a Session, are unaffected.
+     * Cannot be enabled for an application on the legacy OAuth 2.0 provider.
+     */
+    public UpdateInstanceOAuthApplicationSettingsRequestBody withRevokeOauthGrantsOnSessionEnd(JsonNullable<Boolean> revokeOauthGrantsOnSessionEnd) {
+        Utils.checkNotNull(revokeOauthGrantsOnSessionEnd, "revokeOauthGrantsOnSessionEnd");
+        this.revokeOauthGrantsOnSessionEnd = revokeOauthGrantsOnSessionEnd;
+        return this;
+    }
+
+    /**
+     * Whether a password change that signs the user out of other sessions also revokes the user's OAuth
+     * grants (authorization codes, refresh tokens, and opaque access tokens). JWT access tokens cannot be
+     * revoked and stay valid until they expire. Requires the new OAuth IdP; applications on the legacy
+     * OAuth 2.0 provider are not affected.
+     */
+    public UpdateInstanceOAuthApplicationSettingsRequestBody withRevokeOauthGrantsOnPasswordChange(boolean revokeOauthGrantsOnPasswordChange) {
+        Utils.checkNotNull(revokeOauthGrantsOnPasswordChange, "revokeOauthGrantsOnPasswordChange");
+        this.revokeOauthGrantsOnPasswordChange = JsonNullable.of(revokeOauthGrantsOnPasswordChange);
+        return this;
+    }
+
+    /**
+     * Whether a password change that signs the user out of other sessions also revokes the user's OAuth
+     * grants (authorization codes, refresh tokens, and opaque access tokens). JWT access tokens cannot be
+     * revoked and stay valid until they expire. Requires the new OAuth IdP; applications on the legacy
+     * OAuth 2.0 provider are not affected.
+     */
+    public UpdateInstanceOAuthApplicationSettingsRequestBody withRevokeOauthGrantsOnPasswordChange(JsonNullable<Boolean> revokeOauthGrantsOnPasswordChange) {
+        Utils.checkNotNull(revokeOauthGrantsOnPasswordChange, "revokeOauthGrantsOnPasswordChange");
+        this.revokeOauthGrantsOnPasswordChange = revokeOauthGrantsOnPasswordChange;
         return this;
     }
 
@@ -365,10 +623,15 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
         UpdateInstanceOAuthApplicationSettingsRequestBody other = (UpdateInstanceOAuthApplicationSettingsRequestBody) o;
         return 
             Utils.enhancedDeepEquals(this.dynamicOauthClientRegistration, other.dynamicOauthClientRegistration) &&
+            Utils.enhancedDeepEquals(this.dynamicClientAllowedScopes, other.dynamicClientAllowedScopes) &&
             Utils.enhancedDeepEquals(this.defaultScopes, other.defaultScopes) &&
             Utils.enhancedDeepEquals(this.oauthJwtAccessTokens, other.oauthJwtAccessTokens) &&
             Utils.enhancedDeepEquals(this.audClaimEnabled, other.audClaimEnabled) &&
+            Utils.enhancedDeepEquals(this.audClaimRefreshBackfillEnabled, other.audClaimRefreshBackfillEnabled) &&
             Utils.enhancedDeepEquals(this.pkceRequired, other.pkceRequired) &&
+            Utils.enhancedDeepEquals(this.refreshTokenRotationGracePeriod, other.refreshTokenRotationGracePeriod) &&
+            Utils.enhancedDeepEquals(this.revokeOauthGrantsOnSessionEnd, other.revokeOauthGrantsOnSessionEnd) &&
+            Utils.enhancedDeepEquals(this.revokeOauthGrantsOnPasswordChange, other.revokeOauthGrantsOnPasswordChange) &&
             Utils.enhancedDeepEquals(this.clientIdMetadataDocumentsAdvertised, other.clientIdMetadataDocumentsAdvertised) &&
             Utils.enhancedDeepEquals(this.clientIdMetadataDocumentsOnlyAllowPreRegisteredClients, other.clientIdMetadataDocumentsOnlyAllowPreRegisteredClients) &&
             Utils.enhancedDeepEquals(this.clientIdMetadataDocumentsBlockImplicitlyAllowedClients, other.clientIdMetadataDocumentsBlockImplicitlyAllowedClients);
@@ -377,19 +640,26 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
     @Override
     public int hashCode() {
         return Utils.enhancedHash(
-            dynamicOauthClientRegistration, defaultScopes, oauthJwtAccessTokens,
-            audClaimEnabled, pkceRequired, clientIdMetadataDocumentsAdvertised,
-            clientIdMetadataDocumentsOnlyAllowPreRegisteredClients, clientIdMetadataDocumentsBlockImplicitlyAllowedClients);
+            dynamicOauthClientRegistration, dynamicClientAllowedScopes, defaultScopes,
+            oauthJwtAccessTokens, audClaimEnabled, audClaimRefreshBackfillEnabled,
+            pkceRequired, refreshTokenRotationGracePeriod, revokeOauthGrantsOnSessionEnd,
+            revokeOauthGrantsOnPasswordChange, clientIdMetadataDocumentsAdvertised, clientIdMetadataDocumentsOnlyAllowPreRegisteredClients,
+            clientIdMetadataDocumentsBlockImplicitlyAllowedClients);
     }
     
     @Override
     public String toString() {
         return Utils.toString(UpdateInstanceOAuthApplicationSettingsRequestBody.class,
                 "dynamicOauthClientRegistration", dynamicOauthClientRegistration,
+                "dynamicClientAllowedScopes", dynamicClientAllowedScopes,
                 "defaultScopes", defaultScopes,
                 "oauthJwtAccessTokens", oauthJwtAccessTokens,
                 "audClaimEnabled", audClaimEnabled,
+                "audClaimRefreshBackfillEnabled", audClaimRefreshBackfillEnabled,
                 "pkceRequired", pkceRequired,
+                "refreshTokenRotationGracePeriod", refreshTokenRotationGracePeriod,
+                "revokeOauthGrantsOnSessionEnd", revokeOauthGrantsOnSessionEnd,
+                "revokeOauthGrantsOnPasswordChange", revokeOauthGrantsOnPasswordChange,
                 "clientIdMetadataDocumentsAdvertised", clientIdMetadataDocumentsAdvertised,
                 "clientIdMetadataDocumentsOnlyAllowPreRegisteredClients", clientIdMetadataDocumentsOnlyAllowPreRegisteredClients,
                 "clientIdMetadataDocumentsBlockImplicitlyAllowedClients", clientIdMetadataDocumentsBlockImplicitlyAllowedClients);
@@ -400,13 +670,23 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
 
         private JsonNullable<Boolean> dynamicOauthClientRegistration = JsonNullable.undefined();
 
+        private JsonNullable<? extends List<String>> dynamicClientAllowedScopes = JsonNullable.undefined();
+
         private JsonNullable<? extends List<String>> defaultScopes = JsonNullable.undefined();
 
         private JsonNullable<Boolean> oauthJwtAccessTokens = JsonNullable.undefined();
 
         private JsonNullable<Boolean> audClaimEnabled = JsonNullable.undefined();
 
+        private JsonNullable<Boolean> audClaimRefreshBackfillEnabled = JsonNullable.undefined();
+
         private JsonNullable<Boolean> pkceRequired = JsonNullable.undefined();
+
+        private Optional<Long> refreshTokenRotationGracePeriod = Optional.empty();
+
+        private JsonNullable<Boolean> revokeOauthGrantsOnSessionEnd = JsonNullable.undefined();
+
+        private JsonNullable<Boolean> revokeOauthGrantsOnPasswordChange = JsonNullable.undefined();
 
         private JsonNullable<Boolean> clientIdMetadataDocumentsAdvertised = JsonNullable.undefined();
 
@@ -434,6 +714,29 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
         public Builder dynamicOauthClientRegistration(JsonNullable<Boolean> dynamicOauthClientRegistration) {
             Utils.checkNotNull(dynamicOauthClientRegistration, "dynamicOauthClientRegistration");
             this.dynamicOauthClientRegistration = dynamicOauthClientRegistration;
+            return this;
+        }
+
+
+        /**
+         * Administrator-selected scope ceiling for dynamically registered and automatically admitted CIMD
+         * clients. Null preserves registered client limits; defaults must be a subset. Fresh user consent is
+         * required for expansion.
+         */
+        public Builder dynamicClientAllowedScopes(List<String> dynamicClientAllowedScopes) {
+            Utils.checkNotNull(dynamicClientAllowedScopes, "dynamicClientAllowedScopes");
+            this.dynamicClientAllowedScopes = JsonNullable.of(dynamicClientAllowedScopes);
+            return this;
+        }
+
+        /**
+         * Administrator-selected scope ceiling for dynamically registered and automatically admitted CIMD
+         * clients. Null preserves registered client limits; defaults must be a subset. Fresh user consent is
+         * required for expansion.
+         */
+        public Builder dynamicClientAllowedScopes(JsonNullable<? extends List<String>> dynamicClientAllowedScopes) {
+            Utils.checkNotNull(dynamicClientAllowedScopes, "dynamicClientAllowedScopes");
+            this.dynamicClientAllowedScopes = dynamicClientAllowedScopes;
             return this;
         }
 
@@ -506,6 +809,27 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
 
 
         /**
+         * Whether refresh grants without a resource can adopt the requested resource when audience claims are
+         * enabled.
+         */
+        public Builder audClaimRefreshBackfillEnabled(boolean audClaimRefreshBackfillEnabled) {
+            Utils.checkNotNull(audClaimRefreshBackfillEnabled, "audClaimRefreshBackfillEnabled");
+            this.audClaimRefreshBackfillEnabled = JsonNullable.of(audClaimRefreshBackfillEnabled);
+            return this;
+        }
+
+        /**
+         * Whether refresh grants without a resource can adopt the requested resource when audience claims are
+         * enabled.
+         */
+        public Builder audClaimRefreshBackfillEnabled(JsonNullable<Boolean> audClaimRefreshBackfillEnabled) {
+            Utils.checkNotNull(audClaimRefreshBackfillEnabled, "audClaimRefreshBackfillEnabled");
+            this.audClaimRefreshBackfillEnabled = audClaimRefreshBackfillEnabled;
+            return this;
+        }
+
+
+        /**
          * Whether all new OAuth authorization-code requests must use PKCE with the S256 challenge method.
          */
         public Builder pkceRequired(boolean pkceRequired) {
@@ -520,6 +844,93 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
         public Builder pkceRequired(JsonNullable<Boolean> pkceRequired) {
             Utils.checkNotNull(pkceRequired, "pkceRequired");
             this.pkceRequired = pkceRequired;
+            return this;
+        }
+
+
+        /**
+         * Seconds after a refresh during which the refresh token it replaced can be redeemed once more, for a
+         * client that never received the response. Only the token replaced by the most recent refresh is
+         * accepted; older refresh tokens are still treated as reuse. 0 makes refresh tokens strictly single
+         * use.
+         * 
+         * <p>Omit this field to leave the setting unchanged.
+         */
+        public Builder refreshTokenRotationGracePeriod(long refreshTokenRotationGracePeriod) {
+            Utils.checkNotNull(refreshTokenRotationGracePeriod, "refreshTokenRotationGracePeriod");
+            this.refreshTokenRotationGracePeriod = Optional.ofNullable(refreshTokenRotationGracePeriod);
+            return this;
+        }
+
+        /**
+         * Seconds after a refresh during which the refresh token it replaced can be redeemed once more, for a
+         * client that never received the response. Only the token replaced by the most recent refresh is
+         * accepted; older refresh tokens are still treated as reuse. 0 makes refresh tokens strictly single
+         * use.
+         * 
+         * <p>Omit this field to leave the setting unchanged.
+         */
+        public Builder refreshTokenRotationGracePeriod(Optional<Long> refreshTokenRotationGracePeriod) {
+            Utils.checkNotNull(refreshTokenRotationGracePeriod, "refreshTokenRotationGracePeriod");
+            this.refreshTokenRotationGracePeriod = refreshTokenRotationGracePeriod;
+            return this;
+        }
+
+
+        /**
+         * Whether an OAuth grant ends once the Clerk Session the user approved it from has ended (sign-out,
+         * expiry, or revocation). Clerk then refuses the grant's refresh token with invalid_grant and revokes
+         * the grant, and refuses its access tokens at the userinfo, introspection, token exchange and access
+         * token verification endpoints. A JWT access token that a resource server verifies on its own stays
+         * valid until it expires.
+         * 
+         * <p>Grants issued before this was recorded, and grants not approved from a Session, are unaffected.
+         * Cannot be enabled for an application on the legacy OAuth 2.0 provider.
+         */
+        public Builder revokeOauthGrantsOnSessionEnd(boolean revokeOauthGrantsOnSessionEnd) {
+            Utils.checkNotNull(revokeOauthGrantsOnSessionEnd, "revokeOauthGrantsOnSessionEnd");
+            this.revokeOauthGrantsOnSessionEnd = JsonNullable.of(revokeOauthGrantsOnSessionEnd);
+            return this;
+        }
+
+        /**
+         * Whether an OAuth grant ends once the Clerk Session the user approved it from has ended (sign-out,
+         * expiry, or revocation). Clerk then refuses the grant's refresh token with invalid_grant and revokes
+         * the grant, and refuses its access tokens at the userinfo, introspection, token exchange and access
+         * token verification endpoints. A JWT access token that a resource server verifies on its own stays
+         * valid until it expires.
+         * 
+         * <p>Grants issued before this was recorded, and grants not approved from a Session, are unaffected.
+         * Cannot be enabled for an application on the legacy OAuth 2.0 provider.
+         */
+        public Builder revokeOauthGrantsOnSessionEnd(JsonNullable<Boolean> revokeOauthGrantsOnSessionEnd) {
+            Utils.checkNotNull(revokeOauthGrantsOnSessionEnd, "revokeOauthGrantsOnSessionEnd");
+            this.revokeOauthGrantsOnSessionEnd = revokeOauthGrantsOnSessionEnd;
+            return this;
+        }
+
+
+        /**
+         * Whether a password change that signs the user out of other sessions also revokes the user's OAuth
+         * grants (authorization codes, refresh tokens, and opaque access tokens). JWT access tokens cannot be
+         * revoked and stay valid until they expire. Requires the new OAuth IdP; applications on the legacy
+         * OAuth 2.0 provider are not affected.
+         */
+        public Builder revokeOauthGrantsOnPasswordChange(boolean revokeOauthGrantsOnPasswordChange) {
+            Utils.checkNotNull(revokeOauthGrantsOnPasswordChange, "revokeOauthGrantsOnPasswordChange");
+            this.revokeOauthGrantsOnPasswordChange = JsonNullable.of(revokeOauthGrantsOnPasswordChange);
+            return this;
+        }
+
+        /**
+         * Whether a password change that signs the user out of other sessions also revokes the user's OAuth
+         * grants (authorization codes, refresh tokens, and opaque access tokens). JWT access tokens cannot be
+         * revoked and stay valid until they expire. Requires the new OAuth IdP; applications on the legacy
+         * OAuth 2.0 provider are not affected.
+         */
+        public Builder revokeOauthGrantsOnPasswordChange(JsonNullable<Boolean> revokeOauthGrantsOnPasswordChange) {
+            Utils.checkNotNull(revokeOauthGrantsOnPasswordChange, "revokeOauthGrantsOnPasswordChange");
+            this.revokeOauthGrantsOnPasswordChange = revokeOauthGrantsOnPasswordChange;
             return this;
         }
 
@@ -589,9 +1000,11 @@ public class UpdateInstanceOAuthApplicationSettingsRequestBody {
         public UpdateInstanceOAuthApplicationSettingsRequestBody build() {
 
             return new UpdateInstanceOAuthApplicationSettingsRequestBody(
-                dynamicOauthClientRegistration, defaultScopes, oauthJwtAccessTokens,
-                audClaimEnabled, pkceRequired, clientIdMetadataDocumentsAdvertised,
-                clientIdMetadataDocumentsOnlyAllowPreRegisteredClients, clientIdMetadataDocumentsBlockImplicitlyAllowedClients);
+                dynamicOauthClientRegistration, dynamicClientAllowedScopes, defaultScopes,
+                oauthJwtAccessTokens, audClaimEnabled, audClaimRefreshBackfillEnabled,
+                pkceRequired, refreshTokenRotationGracePeriod, revokeOauthGrantsOnSessionEnd,
+                revokeOauthGrantsOnPasswordChange, clientIdMetadataDocumentsAdvertised, clientIdMetadataDocumentsOnlyAllowPreRegisteredClients,
+                clientIdMetadataDocumentsBlockImplicitlyAllowedClients);
         }
 
     }

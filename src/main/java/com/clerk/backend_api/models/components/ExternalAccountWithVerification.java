@@ -115,7 +115,7 @@ public class ExternalAccountWithVerification {
     private long createdAt;
 
     /**
-     * Unix timestamp of creation
+     * Unix timestamp of last update.
      */
     @JsonProperty("updated_at")
     private long updatedAt;
@@ -320,7 +320,7 @@ public class ExternalAccountWithVerification {
     }
 
     /**
-     * Unix timestamp of creation
+     * Unix timestamp of last update.
      */
     @JsonIgnore
     public long updatedAt() {
@@ -514,7 +514,7 @@ public class ExternalAccountWithVerification {
     }
 
     /**
-     * Unix timestamp of creation
+     * Unix timestamp of last update.
      */
     public ExternalAccountWithVerification withUpdatedAt(long updatedAt) {
         Utils.checkNotNull(updatedAt, "updatedAt");
@@ -853,7 +853,7 @@ public class ExternalAccountWithVerification {
 
 
         /**
-         * Unix timestamp of creation
+         * Unix timestamp of last update.
          */
         public Builder updatedAt(long updatedAt) {
             Utils.checkNotNull(updatedAt, "updatedAt");

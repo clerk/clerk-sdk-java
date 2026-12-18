@@ -52,6 +52,11 @@ public class Keys {
 
 
     @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("y")
+    private Optional<String> y;
+
+
+    @JsonInclude(Include.NON_ABSENT)
     @JsonProperty("crv")
     private Optional<String> crv;
 
@@ -64,6 +69,7 @@ public class Keys {
             @JsonProperty("n") Optional<String> n,
             @JsonProperty("e") Optional<String> e,
             @JsonProperty("x") Optional<String> x,
+            @JsonProperty("y") Optional<String> y,
             @JsonProperty("crv") Optional<String> crv) {
         Utils.checkNotNull(use, "use");
         Utils.checkNotNull(kty, "kty");
@@ -72,6 +78,7 @@ public class Keys {
         Utils.checkNotNull(n, "n");
         Utils.checkNotNull(e, "e");
         Utils.checkNotNull(x, "x");
+        Utils.checkNotNull(y, "y");
         Utils.checkNotNull(crv, "crv");
         this.use = use;
         this.kty = kty;
@@ -80,13 +87,14 @@ public class Keys {
         this.n = n;
         this.e = e;
         this.x = x;
+        this.y = y;
         this.crv = crv;
     }
     
     public Keys() {
         this(Optional.empty(), Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.empty());
+            Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     @JsonIgnore
@@ -122,6 +130,11 @@ public class Keys {
     @JsonIgnore
     public Optional<String> x() {
         return x;
+    }
+
+    @JsonIgnore
+    public Optional<String> y() {
+        return y;
     }
 
     @JsonIgnore
@@ -225,6 +238,19 @@ public class Keys {
         return this;
     }
 
+    public Keys withY(String y) {
+        Utils.checkNotNull(y, "y");
+        this.y = Optional.ofNullable(y);
+        return this;
+    }
+
+
+    public Keys withY(Optional<String> y) {
+        Utils.checkNotNull(y, "y");
+        this.y = y;
+        return this;
+    }
+
     public Keys withCrv(String crv) {
         Utils.checkNotNull(crv, "crv");
         this.crv = Optional.ofNullable(crv);
@@ -255,6 +281,7 @@ public class Keys {
             Utils.enhancedDeepEquals(this.n, other.n) &&
             Utils.enhancedDeepEquals(this.e, other.e) &&
             Utils.enhancedDeepEquals(this.x, other.x) &&
+            Utils.enhancedDeepEquals(this.y, other.y) &&
             Utils.enhancedDeepEquals(this.crv, other.crv);
     }
     
@@ -263,7 +290,7 @@ public class Keys {
         return Utils.enhancedHash(
             use, kty, kid,
             alg, n, e,
-            x, crv);
+            x, y, crv);
     }
     
     @Override
@@ -276,6 +303,7 @@ public class Keys {
                 "n", n,
                 "e", e,
                 "x", x,
+                "y", y,
                 "crv", crv);
     }
 
@@ -295,6 +323,8 @@ public class Keys {
         private Optional<String> e = Optional.empty();
 
         private Optional<String> x = Optional.empty();
+
+        private Optional<String> y = Optional.empty();
 
         private Optional<String> crv = Optional.empty();
 
@@ -394,6 +424,19 @@ public class Keys {
         }
 
 
+        public Builder y(String y) {
+            Utils.checkNotNull(y, "y");
+            this.y = Optional.ofNullable(y);
+            return this;
+        }
+
+        public Builder y(Optional<String> y) {
+            Utils.checkNotNull(y, "y");
+            this.y = y;
+            return this;
+        }
+
+
         public Builder crv(String crv) {
             Utils.checkNotNull(crv, "crv");
             this.crv = Optional.ofNullable(crv);
@@ -411,7 +454,7 @@ public class Keys {
             return new Keys(
                 use, kty, kid,
                 alg, n, e,
-                x, crv);
+                x, y, crv);
         }
 
     }

@@ -449,3 +449,13 @@ Based on:
 - [java v6.1.0] .
 ### Releases
 - [Maven Central v6.1.0] https://central.sonatype.com/artifact/com.clerk/backend-api/6.1.0 - .
+
+## 2026-12-18 18:36:56
+### Changes
+Based on:
+- OpenAPI Doc  
+- Speakeasy CLI 1.814.6 (2.973.6) https://github.com/speakeasy-api/speakeasy
+### Generated
+- [java v6.2.0] .
+### Releases
+- [Maven Central v6.2.0] https://central.sonatype.com/artifact/com.clerk/backend-api/6.2.0 - .

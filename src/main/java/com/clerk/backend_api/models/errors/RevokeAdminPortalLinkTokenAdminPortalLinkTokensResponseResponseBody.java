@@ -8,7 +8,9 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.annotation.Nullable;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.lang.Deprecated;
 import java.lang.Override;
 import java.lang.String;
@@ -47,6 +49,9 @@ public class RevokeAdminPortalLinkTokenAdminPortalLinkTokensResponseResponseBody
         try {
             bytes = Utils.extractByteArrayFromBody(response);
         } catch (Exception e) {
+            if (Utils.isRequestTimeout(e)) {
+                throw new UncheckedIOException((IOException) e);
+            }
             return new RevokeAdminPortalLinkTokenAdminPortalLinkTokensResponseResponseBody(response.statusCode(), null, response, null, e);
         }
         try {

@@ -11,13 +11,17 @@ import com.clerk.backend_api.utils.Headers;
 import com.clerk.backend_api.utils.Options;
 import com.clerk.backend_api.utils.RetryConfig;
 import com.clerk.backend_api.utils.Utils;
+import java.lang.Boolean;
 import java.lang.String;
+import java.time.Duration;
 import java.util.Optional;
 
 public class GetUserRequestBuilder {
 
     private String userId;
+    private Optional<Boolean> includeDirectoryData = Optional.empty();
     private Optional<RetryConfig> retryConfig = Optional.empty();
+    private Optional<Duration> timeout = Optional.empty();
     private final SDKConfiguration sdkConfiguration;
     private final Headers _headers = new Headers(); 
 
@@ -28,6 +32,18 @@ public class GetUserRequestBuilder {
     public GetUserRequestBuilder userId(String userId) {
         Utils.checkNotNull(userId, "userId");
         this.userId = userId;
+        return this;
+    }
+                
+    public GetUserRequestBuilder includeDirectoryData(boolean includeDirectoryData) {
+        Utils.checkNotNull(includeDirectoryData, "includeDirectoryData");
+        this.includeDirectoryData = Optional.of(includeDirectoryData);
+        return this;
+    }
+
+    public GetUserRequestBuilder includeDirectoryData(Optional<Boolean> includeDirectoryData) {
+        Utils.checkNotNull(includeDirectoryData, "includeDirectoryData");
+        this.includeDirectoryData = includeDirectoryData;
         return this;
     }
                 
@@ -42,11 +58,24 @@ public class GetUserRequestBuilder {
         this.retryConfig = retryConfig;
         return this;
     }
+                
+    public GetUserRequestBuilder timeout(Duration timeout) {
+        Utils.checkNotNull(timeout, "timeout");
+        this.timeout = Optional.of(timeout);
+        return this;
+    }
+
+    public GetUserRequestBuilder timeout(Optional<Duration> timeout) {
+        Utils.checkNotNull(timeout, "timeout");
+        this.timeout = timeout;
+        return this;
+    }
 
 
     private GetUserRequest buildRequest() {
 
-        GetUserRequest request = new GetUserRequest(userId);
+        GetUserRequest request = new GetUserRequest(userId,
+            includeDirectoryData);
 
         return request;
     }
@@ -54,6 +83,7 @@ public class GetUserRequestBuilder {
     public GetUserResponse call() {
         Optional<Options> options = Optional.of(Options.builder()
             .retryConfig(retryConfig)
+            .timeout(timeout)
             .build());
 
         RequestOperation<GetUserRequest, GetUserResponse> operation

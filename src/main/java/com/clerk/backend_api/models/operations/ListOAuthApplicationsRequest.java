@@ -9,6 +9,7 @@ import com.clerk.backend_api.utils.Utils;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.type.TypeReference;
+import java.lang.Boolean;
 import java.lang.Long;
 import java.lang.Override;
 import java.lang.String;
@@ -52,29 +53,43 @@ public class ListOAuthApplicationsRequest {
      * Also returns the OAuth application whose `client_id` is exactly the given query, which is useful for
      * resolving a `client_id` to the OAuth application `id` required by the read, update and delete
      * endpoints.
+     * To look up a client by its Client ID Metadata Document URL, also set
+     * `client_id_metadata_document=true`.
      */
     @SpeakeasyMetadata("queryParam:style=form,explode=true,name=name_query")
     private Optional<String> nameQuery;
+
+    /**
+     * Set to `true` to list only the clients identified by a Client ID Metadata Document (CIMD), both
+     * pre-registered and implicitly provisioned. When omitted or `false`, only regular OAuth applications
+     * are
+     * returned.
+     */
+    @SpeakeasyMetadata("queryParam:style=form,explode=true,name=client_id_metadata_document")
+    private Optional<Boolean> clientIdMetadataDocument;
 
     @JsonCreator
     public ListOAuthApplicationsRequest(
             Optional<Long> limit,
             Optional<Long> offset,
             Optional<String> orderBy,
-            Optional<String> nameQuery) {
+            Optional<String> nameQuery,
+            Optional<Boolean> clientIdMetadataDocument) {
         Utils.checkNotNull(limit, "limit");
         Utils.checkNotNull(offset, "offset");
         Utils.checkNotNull(orderBy, "orderBy");
         Utils.checkNotNull(nameQuery, "nameQuery");
+        Utils.checkNotNull(clientIdMetadataDocument, "clientIdMetadataDocument");
         this.limit = limit;
         this.offset = offset;
         this.orderBy = orderBy;
         this.nameQuery = nameQuery;
+        this.clientIdMetadataDocument = clientIdMetadataDocument;
     }
     
     public ListOAuthApplicationsRequest() {
         this(Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty());
+            Optional.empty(), Optional.empty());
     }
 
     /**
@@ -119,10 +134,23 @@ public class ListOAuthApplicationsRequest {
      * Also returns the OAuth application whose `client_id` is exactly the given query, which is useful for
      * resolving a `client_id` to the OAuth application `id` required by the read, update and delete
      * endpoints.
+     * To look up a client by its Client ID Metadata Document URL, also set
+     * `client_id_metadata_document=true`.
      */
     @JsonIgnore
     public Optional<String> nameQuery() {
         return nameQuery;
+    }
+
+    /**
+     * Set to `true` to list only the clients identified by a Client ID Metadata Document (CIMD), both
+     * pre-registered and implicitly provisioned. When omitted or `false`, only regular OAuth applications
+     * are
+     * returned.
+     */
+    @JsonIgnore
+    public Optional<Boolean> clientIdMetadataDocument() {
+        return clientIdMetadataDocument;
     }
 
     public static Builder builder() {
@@ -217,6 +245,8 @@ public class ListOAuthApplicationsRequest {
      * Also returns the OAuth application whose `client_id` is exactly the given query, which is useful for
      * resolving a `client_id` to the OAuth application `id` required by the read, update and delete
      * endpoints.
+     * To look up a client by its Client ID Metadata Document URL, also set
+     * `client_id_metadata_document=true`.
      */
     public ListOAuthApplicationsRequest withNameQuery(String nameQuery) {
         Utils.checkNotNull(nameQuery, "nameQuery");
@@ -231,10 +261,37 @@ public class ListOAuthApplicationsRequest {
      * Also returns the OAuth application whose `client_id` is exactly the given query, which is useful for
      * resolving a `client_id` to the OAuth application `id` required by the read, update and delete
      * endpoints.
+     * To look up a client by its Client ID Metadata Document URL, also set
+     * `client_id_metadata_document=true`.
      */
     public ListOAuthApplicationsRequest withNameQuery(Optional<String> nameQuery) {
         Utils.checkNotNull(nameQuery, "nameQuery");
         this.nameQuery = nameQuery;
+        return this;
+    }
+
+    /**
+     * Set to `true` to list only the clients identified by a Client ID Metadata Document (CIMD), both
+     * pre-registered and implicitly provisioned. When omitted or `false`, only regular OAuth applications
+     * are
+     * returned.
+     */
+    public ListOAuthApplicationsRequest withClientIdMetadataDocument(boolean clientIdMetadataDocument) {
+        Utils.checkNotNull(clientIdMetadataDocument, "clientIdMetadataDocument");
+        this.clientIdMetadataDocument = Optional.ofNullable(clientIdMetadataDocument);
+        return this;
+    }
+
+
+    /**
+     * Set to `true` to list only the clients identified by a Client ID Metadata Document (CIMD), both
+     * pre-registered and implicitly provisioned. When omitted or `false`, only regular OAuth applications
+     * are
+     * returned.
+     */
+    public ListOAuthApplicationsRequest withClientIdMetadataDocument(Optional<Boolean> clientIdMetadataDocument) {
+        Utils.checkNotNull(clientIdMetadataDocument, "clientIdMetadataDocument");
+        this.clientIdMetadataDocument = clientIdMetadataDocument;
         return this;
     }
 
@@ -251,14 +308,15 @@ public class ListOAuthApplicationsRequest {
             Utils.enhancedDeepEquals(this.limit, other.limit) &&
             Utils.enhancedDeepEquals(this.offset, other.offset) &&
             Utils.enhancedDeepEquals(this.orderBy, other.orderBy) &&
-            Utils.enhancedDeepEquals(this.nameQuery, other.nameQuery);
+            Utils.enhancedDeepEquals(this.nameQuery, other.nameQuery) &&
+            Utils.enhancedDeepEquals(this.clientIdMetadataDocument, other.clientIdMetadataDocument);
     }
     
     @Override
     public int hashCode() {
         return Utils.enhancedHash(
             limit, offset, orderBy,
-            nameQuery);
+            nameQuery, clientIdMetadataDocument);
     }
     
     @Override
@@ -267,7 +325,8 @@ public class ListOAuthApplicationsRequest {
                 "limit", limit,
                 "offset", offset,
                 "orderBy", orderBy,
-                "nameQuery", nameQuery);
+                "nameQuery", nameQuery,
+                "clientIdMetadataDocument", clientIdMetadataDocument);
     }
 
     @SuppressWarnings("UnusedReturnValue")
@@ -280,6 +339,8 @@ public class ListOAuthApplicationsRequest {
         private Optional<String> orderBy;
 
         private Optional<String> nameQuery = Optional.empty();
+
+        private Optional<Boolean> clientIdMetadataDocument;
 
         private Builder() {
           // force use of static builder() method
@@ -373,6 +434,8 @@ public class ListOAuthApplicationsRequest {
          * Also returns the OAuth application whose `client_id` is exactly the given query, which is useful for
          * resolving a `client_id` to the OAuth application `id` required by the read, update and delete
          * endpoints.
+         * To look up a client by its Client ID Metadata Document URL, also set
+         * `client_id_metadata_document=true`.
          */
         public Builder nameQuery(String nameQuery) {
             Utils.checkNotNull(nameQuery, "nameQuery");
@@ -386,10 +449,37 @@ public class ListOAuthApplicationsRequest {
          * Also returns the OAuth application whose `client_id` is exactly the given query, which is useful for
          * resolving a `client_id` to the OAuth application `id` required by the read, update and delete
          * endpoints.
+         * To look up a client by its Client ID Metadata Document URL, also set
+         * `client_id_metadata_document=true`.
          */
         public Builder nameQuery(Optional<String> nameQuery) {
             Utils.checkNotNull(nameQuery, "nameQuery");
             this.nameQuery = nameQuery;
+            return this;
+        }
+
+
+        /**
+         * Set to `true` to list only the clients identified by a Client ID Metadata Document (CIMD), both
+         * pre-registered and implicitly provisioned. When omitted or `false`, only regular OAuth applications
+         * are
+         * returned.
+         */
+        public Builder clientIdMetadataDocument(boolean clientIdMetadataDocument) {
+            Utils.checkNotNull(clientIdMetadataDocument, "clientIdMetadataDocument");
+            this.clientIdMetadataDocument = Optional.ofNullable(clientIdMetadataDocument);
+            return this;
+        }
+
+        /**
+         * Set to `true` to list only the clients identified by a Client ID Metadata Document (CIMD), both
+         * pre-registered and implicitly provisioned. When omitted or `false`, only regular OAuth applications
+         * are
+         * returned.
+         */
+        public Builder clientIdMetadataDocument(Optional<Boolean> clientIdMetadataDocument) {
+            Utils.checkNotNull(clientIdMetadataDocument, "clientIdMetadataDocument");
+            this.clientIdMetadataDocument = clientIdMetadataDocument;
             return this;
         }
 
@@ -403,10 +493,13 @@ public class ListOAuthApplicationsRequest {
             if (orderBy == null) {
                 orderBy = _SINGLETON_VALUE_OrderBy.value();
             }
+            if (clientIdMetadataDocument == null) {
+                clientIdMetadataDocument = _SINGLETON_VALUE_ClientIdMetadataDocument.value();
+            }
 
             return new ListOAuthApplicationsRequest(
                 limit, offset, orderBy,
-                nameQuery);
+                nameQuery, clientIdMetadataDocument);
         }
 
 
@@ -427,5 +520,11 @@ public class ListOAuthApplicationsRequest {
                         "order_by",
                         "\"+created_at\"",
                         new TypeReference<Optional<String>>() {});
+
+        private static final LazySingletonValue<Optional<Boolean>> _SINGLETON_VALUE_ClientIdMetadataDocument =
+                new LazySingletonValue<>(
+                        "client_id_metadata_document",
+                        "false",
+                        new TypeReference<Optional<Boolean>>() {});
     }
 }

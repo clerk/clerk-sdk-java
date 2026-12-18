@@ -7,6 +7,7 @@ import jakarta.annotation.Nullable;
 import com.clerk.backend_api.utils.Utils;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.http.HttpResponse;
 import java.io.InputStream;
 
@@ -34,6 +35,9 @@ public class SDKError extends ClerkError {
             return new SDKError(
                     message, rawResponse.statusCode(), Utils.extractByteArrayFromBody(rawResponse), rawResponse, cause);
         } catch (IOException e) {
+            if (Utils.isRequestTimeout(e)) {
+                throw new UncheckedIOException(e);
+            }
             // Gracefully handle IOExceptions that occur while reading the body
             // by returning an error without a body.
             return new SDKError(
