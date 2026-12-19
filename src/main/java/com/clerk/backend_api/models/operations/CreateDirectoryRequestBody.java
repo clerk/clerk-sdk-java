@@ -18,10 +18,12 @@ import java.util.Optional;
 
 public class CreateDirectoryRequestBody {
     /**
-     * The ID of the enterprise connection to associate with this directory.
+     * The ID of the enterprise connection to associate with this directory. Required, except on instances
+     * that allow a directory without a connection.
      */
+    @JsonInclude(Include.NON_ABSENT)
     @JsonProperty("enterprise_connection_id")
-    private String enterpriseConnectionId;
+    private Optional<String> enterpriseConnectionId;
 
     /**
      * A human-friendly name for the directory.
@@ -45,7 +47,7 @@ public class CreateDirectoryRequestBody {
 
     @JsonCreator
     public CreateDirectoryRequestBody(
-            @JsonProperty("enterprise_connection_id") String enterpriseConnectionId,
+            @JsonProperty("enterprise_connection_id") Optional<String> enterpriseConnectionId,
             @JsonProperty("name") Optional<String> name,
             @JsonProperty("provider") String provider,
             @JsonProperty("group_role_mappings") Optional<? extends List<CreateDirectoryGroupRoleMappings>> groupRoleMappings) {
@@ -60,17 +62,17 @@ public class CreateDirectoryRequestBody {
     }
     
     public CreateDirectoryRequestBody(
-            String enterpriseConnectionId,
             String provider) {
-        this(enterpriseConnectionId, Optional.empty(), provider,
+        this(Optional.empty(), Optional.empty(), provider,
             Optional.empty());
     }
 
     /**
-     * The ID of the enterprise connection to associate with this directory.
+     * The ID of the enterprise connection to associate with this directory. Required, except on instances
+     * that allow a directory without a connection.
      */
     @JsonIgnore
-    public String enterpriseConnectionId() {
+    public Optional<String> enterpriseConnectionId() {
         return enterpriseConnectionId;
     }
 
@@ -105,9 +107,21 @@ public class CreateDirectoryRequestBody {
 
 
     /**
-     * The ID of the enterprise connection to associate with this directory.
+     * The ID of the enterprise connection to associate with this directory. Required, except on instances
+     * that allow a directory without a connection.
      */
     public CreateDirectoryRequestBody withEnterpriseConnectionId(String enterpriseConnectionId) {
+        Utils.checkNotNull(enterpriseConnectionId, "enterpriseConnectionId");
+        this.enterpriseConnectionId = Optional.ofNullable(enterpriseConnectionId);
+        return this;
+    }
+
+
+    /**
+     * The ID of the enterprise connection to associate with this directory. Required, except on instances
+     * that allow a directory without a connection.
+     */
+    public CreateDirectoryRequestBody withEnterpriseConnectionId(Optional<String> enterpriseConnectionId) {
         Utils.checkNotNull(enterpriseConnectionId, "enterpriseConnectionId");
         this.enterpriseConnectionId = enterpriseConnectionId;
         return this;
@@ -195,7 +209,7 @@ public class CreateDirectoryRequestBody {
     @SuppressWarnings("UnusedReturnValue")
     public final static class Builder {
 
-        private String enterpriseConnectionId;
+        private Optional<String> enterpriseConnectionId = Optional.empty();
 
         private Optional<String> name = Optional.empty();
 
@@ -209,9 +223,20 @@ public class CreateDirectoryRequestBody {
 
 
         /**
-         * The ID of the enterprise connection to associate with this directory.
+         * The ID of the enterprise connection to associate with this directory. Required, except on instances
+         * that allow a directory without a connection.
          */
         public Builder enterpriseConnectionId(String enterpriseConnectionId) {
+            Utils.checkNotNull(enterpriseConnectionId, "enterpriseConnectionId");
+            this.enterpriseConnectionId = Optional.ofNullable(enterpriseConnectionId);
+            return this;
+        }
+
+        /**
+         * The ID of the enterprise connection to associate with this directory. Required, except on instances
+         * that allow a directory without a connection.
+         */
+        public Builder enterpriseConnectionId(Optional<String> enterpriseConnectionId) {
             Utils.checkNotNull(enterpriseConnectionId, "enterpriseConnectionId");
             this.enterpriseConnectionId = enterpriseConnectionId;
             return this;

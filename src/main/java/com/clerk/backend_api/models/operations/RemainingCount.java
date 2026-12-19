@@ -16,7 +16,8 @@ import java.util.Optional;
  * 
  * <p>A number counts up to that many. The response's `cursor` then carries one of two
  * fields: `remaining_count_exact` when there are fewer users than the number given, and otherwise
- * `remaining_count_at_least`, set to that number. Larger numbers make the request slower.
+ * `remaining_count_at_least`, a lower bound. May return a lower count than requested. Larger
+ * numbers make the request slower.
  * 
  * <p>`exact` counts them all, with no ceiling, and the `cursor` carries `remaining_count_exact`. The
  * count takes longer the more users match, and a request whose count does not finish in time is
