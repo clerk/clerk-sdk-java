@@ -3,7 +3,7 @@
  */
 package com.clerk.backend_api.models.operations;
 
-import com.clerk.backend_api.models.components.Organizations;
+import com.clerk.backend_api.models.components.OrganizationsListOrCursorPage;
 import com.clerk.backend_api.utils.Response;
 import com.clerk.backend_api.utils.Utils;
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -34,24 +34,26 @@ public class ListOrganizationsResponse implements Response {
     private HttpResponse<InputStream> rawResponse;
 
     /**
-     * A list of organizations
+     * A list of organizations. With `metadata` it has no `total_count`, and with `pagination=cursor` it is
+     * a
+     * cursor page.
      */
-    private Optional<? extends Organizations> organizations;
+    private Optional<? extends OrganizationsListOrCursorPage> organizationsListOrCursorPage;
 
     @JsonCreator
     public ListOrganizationsResponse(
             String contentType,
             int statusCode,
             HttpResponse<InputStream> rawResponse,
-            Optional<? extends Organizations> organizations) {
+            Optional<? extends OrganizationsListOrCursorPage> organizationsListOrCursorPage) {
         Utils.checkNotNull(contentType, "contentType");
         Utils.checkNotNull(statusCode, "statusCode");
         Utils.checkNotNull(rawResponse, "rawResponse");
-        Utils.checkNotNull(organizations, "organizations");
+        Utils.checkNotNull(organizationsListOrCursorPage, "organizationsListOrCursorPage");
         this.contentType = contentType;
         this.statusCode = statusCode;
         this.rawResponse = rawResponse;
-        this.organizations = organizations;
+        this.organizationsListOrCursorPage = organizationsListOrCursorPage;
     }
     
     public ListOrganizationsResponse(
@@ -87,12 +89,14 @@ public class ListOrganizationsResponse implements Response {
     }
 
     /**
-     * A list of organizations
+     * A list of organizations. With `metadata` it has no `total_count`, and with `pagination=cursor` it is
+     * a
+     * cursor page.
      */
     @SuppressWarnings("unchecked")
     @JsonIgnore
-    public Optional<Organizations> organizations() {
-        return (Optional<Organizations>) organizations;
+    public Optional<OrganizationsListOrCursorPage> organizationsListOrCursorPage() {
+        return (Optional<OrganizationsListOrCursorPage>) organizationsListOrCursorPage;
     }
 
     public static Builder builder() {
@@ -128,21 +132,25 @@ public class ListOrganizationsResponse implements Response {
     }
 
     /**
-     * A list of organizations
+     * A list of organizations. With `metadata` it has no `total_count`, and with `pagination=cursor` it is
+     * a
+     * cursor page.
      */
-    public ListOrganizationsResponse withOrganizations(Organizations organizations) {
-        Utils.checkNotNull(organizations, "organizations");
-        this.organizations = Optional.ofNullable(organizations);
+    public ListOrganizationsResponse withOrganizationsListOrCursorPage(OrganizationsListOrCursorPage organizationsListOrCursorPage) {
+        Utils.checkNotNull(organizationsListOrCursorPage, "organizationsListOrCursorPage");
+        this.organizationsListOrCursorPage = Optional.ofNullable(organizationsListOrCursorPage);
         return this;
     }
 
 
     /**
-     * A list of organizations
+     * A list of organizations. With `metadata` it has no `total_count`, and with `pagination=cursor` it is
+     * a
+     * cursor page.
      */
-    public ListOrganizationsResponse withOrganizations(Optional<? extends Organizations> organizations) {
-        Utils.checkNotNull(organizations, "organizations");
-        this.organizations = organizations;
+    public ListOrganizationsResponse withOrganizationsListOrCursorPage(Optional<? extends OrganizationsListOrCursorPage> organizationsListOrCursorPage) {
+        Utils.checkNotNull(organizationsListOrCursorPage, "organizationsListOrCursorPage");
+        this.organizationsListOrCursorPage = organizationsListOrCursorPage;
         return this;
     }
 
@@ -159,14 +167,14 @@ public class ListOrganizationsResponse implements Response {
             Utils.enhancedDeepEquals(this.contentType, other.contentType) &&
             Utils.enhancedDeepEquals(this.statusCode, other.statusCode) &&
             Utils.enhancedDeepEquals(this.rawResponse, other.rawResponse) &&
-            Utils.enhancedDeepEquals(this.organizations, other.organizations);
+            Utils.enhancedDeepEquals(this.organizationsListOrCursorPage, other.organizationsListOrCursorPage);
     }
     
     @Override
     public int hashCode() {
         return Utils.enhancedHash(
             contentType, statusCode, rawResponse,
-            organizations);
+            organizationsListOrCursorPage);
     }
     
     @Override
@@ -175,7 +183,7 @@ public class ListOrganizationsResponse implements Response {
                 "contentType", contentType,
                 "statusCode", statusCode,
                 "rawResponse", rawResponse,
-                "organizations", organizations);
+                "organizationsListOrCursorPage", organizationsListOrCursorPage);
     }
 
     @SuppressWarnings("UnusedReturnValue")
@@ -187,7 +195,7 @@ public class ListOrganizationsResponse implements Response {
 
         private HttpResponse<InputStream> rawResponse;
 
-        private Optional<? extends Organizations> organizations = Optional.empty();
+        private Optional<? extends OrganizationsListOrCursorPage> organizationsListOrCursorPage = Optional.empty();
 
         private Builder() {
           // force use of static builder() method
@@ -225,20 +233,24 @@ public class ListOrganizationsResponse implements Response {
 
 
         /**
-         * A list of organizations
+         * A list of organizations. With `metadata` it has no `total_count`, and with `pagination=cursor` it is
+         * a
+         * cursor page.
          */
-        public Builder organizations(Organizations organizations) {
-            Utils.checkNotNull(organizations, "organizations");
-            this.organizations = Optional.ofNullable(organizations);
+        public Builder organizationsListOrCursorPage(OrganizationsListOrCursorPage organizationsListOrCursorPage) {
+            Utils.checkNotNull(organizationsListOrCursorPage, "organizationsListOrCursorPage");
+            this.organizationsListOrCursorPage = Optional.ofNullable(organizationsListOrCursorPage);
             return this;
         }
 
         /**
-         * A list of organizations
+         * A list of organizations. With `metadata` it has no `total_count`, and with `pagination=cursor` it is
+         * a
+         * cursor page.
          */
-        public Builder organizations(Optional<? extends Organizations> organizations) {
-            Utils.checkNotNull(organizations, "organizations");
-            this.organizations = organizations;
+        public Builder organizationsListOrCursorPage(Optional<? extends OrganizationsListOrCursorPage> organizationsListOrCursorPage) {
+            Utils.checkNotNull(organizationsListOrCursorPage, "organizationsListOrCursorPage");
+            this.organizationsListOrCursorPage = organizationsListOrCursorPage;
             return this;
         }
 
@@ -246,7 +258,7 @@ public class ListOrganizationsResponse implements Response {
 
             return new ListOrganizationsResponse(
                 contentType, statusCode, rawResponse,
-                organizations);
+                organizationsListOrCursorPage);
         }
 
     }

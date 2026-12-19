@@ -31,7 +31,7 @@ generation:
     generateNewTests: false
     skipResponseBodyAssertions: false
 java:
-  version: 6.2.0
+  version: 6.2.1
   additionalDependencies: []
   additionalPlugins: []
   artifactID: backend-api
