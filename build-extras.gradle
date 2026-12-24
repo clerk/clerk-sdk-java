@@ -5,9 +5,9 @@
 
 // additional dependencies
 dependencies {
-    api 'io.jsonwebtoken:jjwt-api:0.12.6'
-    implementation 'io.jsonwebtoken:jjwt-impl:0.12.6'
-    implementation 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+    api 'io.jsonwebtoken:jjwt-api:0.13.0'
+    implementation 'io.jsonwebtoken:jjwt-impl:0.13.0'
+    implementation 'io.jsonwebtoken:jjwt-jackson:0.13.0'
 //    Uncomment this next dependency if you are using:
 //     - JDK 10 or earlier, and you want to use RSASSA-PSS (PS256, PS384, PS512)
 //    signature algorithms.
