@@ -207,7 +207,7 @@ public class UpdateInstanceOAuthApplicationSettings {
                     throw SDKError.from("Unexpected content-type received: " + contentType, response);
                 }
             }
-            if (Utils.statusCodeMatches(response.statusCode(), "422")) {
+            if (Utils.statusCodeMatches(response.statusCode(), "403", "422")) {
                 if (Utils.contentTypeMatches(contentType, "application/json")) {
                     throw ClerkErrors.from(response);
                 } else {

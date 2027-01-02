@@ -1,0 +1,12 @@
+# OrganizationCursorPageCursor
+
+Cursor information for pagination.
+
+
+## Fields
+
+| Field                                                                                                                  | Type                                                                                                                   | Required                                                                                                               | Description                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `startingAfter`                                                                                                        | *Optional\<String>*                                                                                                    | :heavy_check_mark:                                                                                                     | Cursor to fetch the next page of results. Pass it back as `starting_after` on the next request. Null on the last page. |
+| `endingBefore`                                                                                                         | *Optional\<String>*                                                                                                    | :heavy_check_mark:                                                                                                     | Always null; this list pages forward only.                                                                             |
+| `hasNextPage`                                                                                                          | *boolean*                                                                                                              | :heavy_check_mark:                                                                                                     | Whether more results can be fetched using the `starting_after` cursor.                                                 |

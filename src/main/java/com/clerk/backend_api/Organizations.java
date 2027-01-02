@@ -81,6 +81,12 @@ public class Organizations {
      * The organizations are ordered by descending creation date.
      * Most recent organizations will be returned first.
      * 
+     * <p>To walk more than a few pages, pass `pagination=cursor` and page with `starting_after` rather than
+     * `offset`.
+     * A cursor page costs the same no matter how far into the list it sits, while a large `offset`
+     * has to walk and discard every row before it. Cursor pagination requires the `created_at` ordering,
+     * which is the default.
+     * 
      * @return The call builder
      */
     public ListOrganizationsRequestBuilder list() {
@@ -94,6 +100,12 @@ public class Organizations {
      * Results can be paginated using the optional `limit` and `offset` query parameters.
      * The organizations are ordered by descending creation date.
      * Most recent organizations will be returned first.
+     * 
+     * <p>To walk more than a few pages, pass `pagination=cursor` and page with `starting_after` rather than
+     * `offset`.
+     * A cursor page costs the same no matter how far into the list it sits, while a large `offset`
+     * has to walk and discard every row before it. Cursor pagination requires the `created_at` ordering,
+     * which is the default.
      * 
      * @param request The request object containing all the parameters for the API call.
      * @return The response from the API call
@@ -110,6 +122,12 @@ public class Organizations {
      * Results can be paginated using the optional `limit` and `offset` query parameters.
      * The organizations are ordered by descending creation date.
      * Most recent organizations will be returned first.
+     * 
+     * <p>To walk more than a few pages, pass `pagination=cursor` and page with `starting_after` rather than
+     * `offset`.
+     * A cursor page costs the same no matter how far into the list it sits, while a large `offset`
+     * has to walk and discard every row before it. Cursor pagination requires the `created_at` ordering,
+     * which is the default.
      * 
      * @param request The request object containing all the parameters for the API call.
      * @param options additional options

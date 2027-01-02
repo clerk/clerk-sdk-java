@@ -53,7 +53,7 @@ public class Cursor {
 
     /**
      * A lower bound on the number of users from the start of this page onward, this page included. Present
-     * when `remaining_count` was a number and the count stopped at it.
+     * when `remaining_count` was a number and the count stopped at it or before it.
      */
     @JsonInclude(Include.NON_ABSENT)
     @JsonProperty("remaining_count_at_least")
@@ -121,7 +121,7 @@ public class Cursor {
 
     /**
      * A lower bound on the number of users from the start of this page onward, this page included. Present
-     * when `remaining_count` was a number and the count stopped at it.
+     * when `remaining_count` was a number and the count stopped at it or before it.
      */
     @JsonIgnore
     public Optional<Long> remainingCountAtLeast() {
@@ -207,7 +207,7 @@ public class Cursor {
 
     /**
      * A lower bound on the number of users from the start of this page onward, this page included. Present
-     * when `remaining_count` was a number and the count stopped at it.
+     * when `remaining_count` was a number and the count stopped at it or before it.
      */
     public Cursor withRemainingCountAtLeast(long remainingCountAtLeast) {
         Utils.checkNotNull(remainingCountAtLeast, "remainingCountAtLeast");
@@ -218,7 +218,7 @@ public class Cursor {
 
     /**
      * A lower bound on the number of users from the start of this page onward, this page included. Present
-     * when `remaining_count` was a number and the count stopped at it.
+     * when `remaining_count` was a number and the count stopped at it or before it.
      */
     public Cursor withRemainingCountAtLeast(Optional<Long> remainingCountAtLeast) {
         Utils.checkNotNull(remainingCountAtLeast, "remainingCountAtLeast");
@@ -353,7 +353,7 @@ public class Cursor {
 
         /**
          * A lower bound on the number of users from the start of this page onward, this page included. Present
-         * when `remaining_count` was a number and the count stopped at it.
+         * when `remaining_count` was a number and the count stopped at it or before it.
          */
         public Builder remainingCountAtLeast(long remainingCountAtLeast) {
             Utils.checkNotNull(remainingCountAtLeast, "remainingCountAtLeast");
@@ -363,7 +363,7 @@ public class Cursor {
 
         /**
          * A lower bound on the number of users from the start of this page onward, this page included. Present
-         * when `remaining_count` was a number and the count stopped at it.
+         * when `remaining_count` was a number and the count stopped at it or before it.
          */
         public Builder remainingCountAtLeast(Optional<Long> remainingCountAtLeast) {
             Utils.checkNotNull(remainingCountAtLeast, "remainingCountAtLeast");

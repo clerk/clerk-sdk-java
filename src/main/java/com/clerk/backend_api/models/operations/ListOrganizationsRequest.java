@@ -70,9 +70,35 @@ public class ListOrganizationsRequest {
      * `created_at` property, you can use `-created_at`.
      * If you don't use `+` or `-`, then `+` is implied.
      * Defaults to `-created_at`.
+     * Only the `created_at` orderings can be combined with `pagination=cursor`; see that parameter.
      */
     @SpeakeasyMetadata("queryParam:style=form,explode=true,name=order_by")
     private Optional<String> orderBy;
+
+    /**
+     * Returns organizations matching every one of the given metadata filters. Repeat it once per filter;
+     * each
+     * value is a JSON object with these fields:
+     * 
+     * <p>- `scope` (required): `public` or `private`, the metadata to match against.
+     * - `key` (required): a case-sensitive, dot-separated path into the metadata, e.g. `billing.tier`.
+     * Escape a
+     * literal dot in a key as `\.` and a backslash as `\\`.
+     * - `match` (required): `exists` matches organizations holding the key. `equals` matches a scalar
+     * value or
+     * an array element, case-sensitively; `"250"` and `"true"` also match the JSON number and boolean.
+     * - `value`: required for `equals`; not allowed for `exists`.
+     * - `negate`: `true` inverts the filter. With `exists` it returns the organizations that do not hold
+     * the
+     * key. With `equals` it returns the organizations that hold the key with a different value.
+     * 
+     * <p>Other fields are rejected.
+     * 
+     * <p>With `metadata`, the response has no `total_count`, `offset` plus `limit` cannot exceed 1000, and
+     * `starting_after` requires `pagination=cursor`.
+     */
+    @SpeakeasyMetadata("queryParam:style=form,explode=true,name=metadata")
+    private Optional<? extends List<String>> metadata;
 
     /**
      * Applies a limit to the number of results returned.
@@ -89,6 +115,29 @@ public class ListOrganizationsRequest {
     @SpeakeasyMetadata("queryParam:style=form,explode=true,name=offset")
     private Optional<Long> offset;
 
+    /**
+     * `cursor` pages by cursor, with any filter, including `metadata`. The response then has no
+     * `total_count`: `data` holds the organizations, and `cursor` is
+     * `{"starting_after": &lt;string or null&gt;, "ending_before": null, "has_next_page": <boolean>}`.
+     * Pass its `starting_after` back as `starting_after` for the next page, keeping every other parameter
+     * identical, and stop when `has_next_page` is `false`. Only forward paging is supported.
+     * 
+     * <p>**Requires ordering by `created_at`**: `order_by` omitted, or set to `created_at`, `+created_at` or
+     * `-created_at`. Any other `order_by` value is rejected with a 422, as is a non-zero `offset`.
+     * 
+     * <p>`offset` pages by offset, the default, and does not accept `starting_after`.
+     */
+    @SpeakeasyMetadata("queryParam:style=form,explode=true,name=pagination")
+    private Optional<? extends QueryParamPagination> pagination;
+
+    /**
+     * With `pagination=cursor`, the `cursor.starting_after` of the previous response: the `id` of the last
+     * organization on the previous page. Returns the organizations that follow it. An `id` that is not an
+     * organization of this instance is rejected with a 422.
+     */
+    @SpeakeasyMetadata("queryParam:style=form,explode=true,name=starting_after")
+    private Optional<String> startingAfter;
+
     @JsonCreator
     public ListOrganizationsRequest(
             Optional<Boolean> includeMembersCount,
@@ -97,28 +146,38 @@ public class ListOrganizationsRequest {
             Optional<? extends List<String>> userId,
             Optional<? extends List<String>> organizationId,
             Optional<String> orderBy,
+            Optional<? extends List<String>> metadata,
             Optional<Long> limit,
-            Optional<Long> offset) {
+            Optional<Long> offset,
+            Optional<? extends QueryParamPagination> pagination,
+            Optional<String> startingAfter) {
         Utils.checkNotNull(includeMembersCount, "includeMembersCount");
         Utils.checkNotNull(includeMissingMemberWithElevatedPermissions, "includeMissingMemberWithElevatedPermissions");
         Utils.checkNotNull(query, "query");
         Utils.checkNotNull(userId, "userId");
         Utils.checkNotNull(organizationId, "organizationId");
         Utils.checkNotNull(orderBy, "orderBy");
+        Utils.checkNotNull(metadata, "metadata");
         Utils.checkNotNull(limit, "limit");
         Utils.checkNotNull(offset, "offset");
+        Utils.checkNotNull(pagination, "pagination");
+        Utils.checkNotNull(startingAfter, "startingAfter");
         this.includeMembersCount = includeMembersCount;
         this.includeMissingMemberWithElevatedPermissions = includeMissingMemberWithElevatedPermissions;
         this.query = query;
         this.userId = userId;
         this.organizationId = organizationId;
         this.orderBy = orderBy;
+        this.metadata = metadata;
         this.limit = limit;
         this.offset = offset;
+        this.pagination = pagination;
+        this.startingAfter = startingAfter;
     }
     
     public ListOrganizationsRequest() {
         this(Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty(), Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.empty());
     }
@@ -186,10 +245,39 @@ public class ListOrganizationsRequest {
      * `created_at` property, you can use `-created_at`.
      * If you don't use `+` or `-`, then `+` is implied.
      * Defaults to `-created_at`.
+     * Only the `created_at` orderings can be combined with `pagination=cursor`; see that parameter.
      */
     @JsonIgnore
     public Optional<String> orderBy() {
         return orderBy;
+    }
+
+    /**
+     * Returns organizations matching every one of the given metadata filters. Repeat it once per filter;
+     * each
+     * value is a JSON object with these fields:
+     * 
+     * <p>- `scope` (required): `public` or `private`, the metadata to match against.
+     * - `key` (required): a case-sensitive, dot-separated path into the metadata, e.g. `billing.tier`.
+     * Escape a
+     * literal dot in a key as `\.` and a backslash as `\\`.
+     * - `match` (required): `exists` matches organizations holding the key. `equals` matches a scalar
+     * value or
+     * an array element, case-sensitively; `"250"` and `"true"` also match the JSON number and boolean.
+     * - `value`: required for `equals`; not allowed for `exists`.
+     * - `negate`: `true` inverts the filter. With `exists` it returns the organizations that do not hold
+     * the
+     * key. With `equals` it returns the organizations that hold the key with a different value.
+     * 
+     * <p>Other fields are rejected.
+     * 
+     * <p>With `metadata`, the response has no `total_count`, `offset` plus `limit` cannot exceed 1000, and
+     * `starting_after` requires `pagination=cursor`.
+     */
+    @SuppressWarnings("unchecked")
+    @JsonIgnore
+    public Optional<List<String>> metadata() {
+        return (Optional<List<String>>) metadata;
     }
 
     /**
@@ -209,6 +297,34 @@ public class ListOrganizationsRequest {
     @JsonIgnore
     public Optional<Long> offset() {
         return offset;
+    }
+
+    /**
+     * `cursor` pages by cursor, with any filter, including `metadata`. The response then has no
+     * `total_count`: `data` holds the organizations, and `cursor` is
+     * `{"starting_after": &lt;string or null&gt;, "ending_before": null, "has_next_page": <boolean>}`.
+     * Pass its `starting_after` back as `starting_after` for the next page, keeping every other parameter
+     * identical, and stop when `has_next_page` is `false`. Only forward paging is supported.
+     * 
+     * <p>**Requires ordering by `created_at`**: `order_by` omitted, or set to `created_at`, `+created_at` or
+     * `-created_at`. Any other `order_by` value is rejected with a 422, as is a non-zero `offset`.
+     * 
+     * <p>`offset` pages by offset, the default, and does not accept `starting_after`.
+     */
+    @SuppressWarnings("unchecked")
+    @JsonIgnore
+    public Optional<QueryParamPagination> pagination() {
+        return (Optional<QueryParamPagination>) pagination;
+    }
+
+    /**
+     * With `pagination=cursor`, the `cursor.starting_after` of the previous response: the `id` of the last
+     * organization on the previous page. Returns the organizations that follow it. An `id` that is not an
+     * organization of this instance is rejected with a 422.
+     */
+    @JsonIgnore
+    public Optional<String> startingAfter() {
+        return startingAfter;
     }
 
     public static Builder builder() {
@@ -343,6 +459,7 @@ public class ListOrganizationsRequest {
      * `created_at` property, you can use `-created_at`.
      * If you don't use `+` or `-`, then `+` is implied.
      * Defaults to `-created_at`.
+     * Only the `created_at` orderings can be combined with `pagination=cursor`; see that parameter.
      */
     public ListOrganizationsRequest withOrderBy(String orderBy) {
         Utils.checkNotNull(orderBy, "orderBy");
@@ -361,10 +478,68 @@ public class ListOrganizationsRequest {
      * `created_at` property, you can use `-created_at`.
      * If you don't use `+` or `-`, then `+` is implied.
      * Defaults to `-created_at`.
+     * Only the `created_at` orderings can be combined with `pagination=cursor`; see that parameter.
      */
     public ListOrganizationsRequest withOrderBy(Optional<String> orderBy) {
         Utils.checkNotNull(orderBy, "orderBy");
         this.orderBy = orderBy;
+        return this;
+    }
+
+    /**
+     * Returns organizations matching every one of the given metadata filters. Repeat it once per filter;
+     * each
+     * value is a JSON object with these fields:
+     * 
+     * <p>- `scope` (required): `public` or `private`, the metadata to match against.
+     * - `key` (required): a case-sensitive, dot-separated path into the metadata, e.g. `billing.tier`.
+     * Escape a
+     * literal dot in a key as `\.` and a backslash as `\\`.
+     * - `match` (required): `exists` matches organizations holding the key. `equals` matches a scalar
+     * value or
+     * an array element, case-sensitively; `"250"` and `"true"` also match the JSON number and boolean.
+     * - `value`: required for `equals`; not allowed for `exists`.
+     * - `negate`: `true` inverts the filter. With `exists` it returns the organizations that do not hold
+     * the
+     * key. With `equals` it returns the organizations that hold the key with a different value.
+     * 
+     * <p>Other fields are rejected.
+     * 
+     * <p>With `metadata`, the response has no `total_count`, `offset` plus `limit` cannot exceed 1000, and
+     * `starting_after` requires `pagination=cursor`.
+     */
+    public ListOrganizationsRequest withMetadata(List<String> metadata) {
+        Utils.checkNotNull(metadata, "metadata");
+        this.metadata = Optional.ofNullable(metadata);
+        return this;
+    }
+
+
+    /**
+     * Returns organizations matching every one of the given metadata filters. Repeat it once per filter;
+     * each
+     * value is a JSON object with these fields:
+     * 
+     * <p>- `scope` (required): `public` or `private`, the metadata to match against.
+     * - `key` (required): a case-sensitive, dot-separated path into the metadata, e.g. `billing.tier`.
+     * Escape a
+     * literal dot in a key as `\.` and a backslash as `\\`.
+     * - `match` (required): `exists` matches organizations holding the key. `equals` matches a scalar
+     * value or
+     * an array element, case-sensitively; `"250"` and `"true"` also match the JSON number and boolean.
+     * - `value`: required for `equals`; not allowed for `exists`.
+     * - `negate`: `true` inverts the filter. With `exists` it returns the organizations that do not hold
+     * the
+     * key. With `equals` it returns the organizations that hold the key with a different value.
+     * 
+     * <p>Other fields are rejected.
+     * 
+     * <p>With `metadata`, the response has no `total_count`, `offset` plus `limit` cannot exceed 1000, and
+     * `starting_after` requires `pagination=cursor`.
+     */
+    public ListOrganizationsRequest withMetadata(Optional<? extends List<String>> metadata) {
+        Utils.checkNotNull(metadata, "metadata");
+        this.metadata = metadata;
         return this;
     }
 
@@ -412,6 +587,66 @@ public class ListOrganizationsRequest {
         return this;
     }
 
+    /**
+     * `cursor` pages by cursor, with any filter, including `metadata`. The response then has no
+     * `total_count`: `data` holds the organizations, and `cursor` is
+     * `{"starting_after": &lt;string or null&gt;, "ending_before": null, "has_next_page": <boolean>}`.
+     * Pass its `starting_after` back as `starting_after` for the next page, keeping every other parameter
+     * identical, and stop when `has_next_page` is `false`. Only forward paging is supported.
+     * 
+     * <p>**Requires ordering by `created_at`**: `order_by` omitted, or set to `created_at`, `+created_at` or
+     * `-created_at`. Any other `order_by` value is rejected with a 422, as is a non-zero `offset`.
+     * 
+     * <p>`offset` pages by offset, the default, and does not accept `starting_after`.
+     */
+    public ListOrganizationsRequest withPagination(QueryParamPagination pagination) {
+        Utils.checkNotNull(pagination, "pagination");
+        this.pagination = Optional.ofNullable(pagination);
+        return this;
+    }
+
+
+    /**
+     * `cursor` pages by cursor, with any filter, including `metadata`. The response then has no
+     * `total_count`: `data` holds the organizations, and `cursor` is
+     * `{"starting_after": &lt;string or null&gt;, "ending_before": null, "has_next_page": <boolean>}`.
+     * Pass its `starting_after` back as `starting_after` for the next page, keeping every other parameter
+     * identical, and stop when `has_next_page` is `false`. Only forward paging is supported.
+     * 
+     * <p>**Requires ordering by `created_at`**: `order_by` omitted, or set to `created_at`, `+created_at` or
+     * `-created_at`. Any other `order_by` value is rejected with a 422, as is a non-zero `offset`.
+     * 
+     * <p>`offset` pages by offset, the default, and does not accept `starting_after`.
+     */
+    public ListOrganizationsRequest withPagination(Optional<? extends QueryParamPagination> pagination) {
+        Utils.checkNotNull(pagination, "pagination");
+        this.pagination = pagination;
+        return this;
+    }
+
+    /**
+     * With `pagination=cursor`, the `cursor.starting_after` of the previous response: the `id` of the last
+     * organization on the previous page. Returns the organizations that follow it. An `id` that is not an
+     * organization of this instance is rejected with a 422.
+     */
+    public ListOrganizationsRequest withStartingAfter(String startingAfter) {
+        Utils.checkNotNull(startingAfter, "startingAfter");
+        this.startingAfter = Optional.ofNullable(startingAfter);
+        return this;
+    }
+
+
+    /**
+     * With `pagination=cursor`, the `cursor.starting_after` of the previous response: the `id` of the last
+     * organization on the previous page. Returns the organizations that follow it. An `id` that is not an
+     * organization of this instance is rejected with a 422.
+     */
+    public ListOrganizationsRequest withStartingAfter(Optional<String> startingAfter) {
+        Utils.checkNotNull(startingAfter, "startingAfter");
+        this.startingAfter = startingAfter;
+        return this;
+    }
+
     @Override
     public boolean equals(java.lang.Object o) {
         if (this == o) {
@@ -428,8 +663,11 @@ public class ListOrganizationsRequest {
             Utils.enhancedDeepEquals(this.userId, other.userId) &&
             Utils.enhancedDeepEquals(this.organizationId, other.organizationId) &&
             Utils.enhancedDeepEquals(this.orderBy, other.orderBy) &&
+            Utils.enhancedDeepEquals(this.metadata, other.metadata) &&
             Utils.enhancedDeepEquals(this.limit, other.limit) &&
-            Utils.enhancedDeepEquals(this.offset, other.offset);
+            Utils.enhancedDeepEquals(this.offset, other.offset) &&
+            Utils.enhancedDeepEquals(this.pagination, other.pagination) &&
+            Utils.enhancedDeepEquals(this.startingAfter, other.startingAfter);
     }
     
     @Override
@@ -437,7 +675,8 @@ public class ListOrganizationsRequest {
         return Utils.enhancedHash(
             includeMembersCount, includeMissingMemberWithElevatedPermissions, query,
             userId, organizationId, orderBy,
-            limit, offset);
+            metadata, limit, offset,
+            pagination, startingAfter);
     }
     
     @Override
@@ -449,8 +688,11 @@ public class ListOrganizationsRequest {
                 "userId", userId,
                 "organizationId", organizationId,
                 "orderBy", orderBy,
+                "metadata", metadata,
                 "limit", limit,
-                "offset", offset);
+                "offset", offset,
+                "pagination", pagination,
+                "startingAfter", startingAfter);
     }
 
     @SuppressWarnings("UnusedReturnValue")
@@ -468,9 +710,15 @@ public class ListOrganizationsRequest {
 
         private Optional<String> orderBy;
 
+        private Optional<? extends List<String>> metadata = Optional.empty();
+
         private Optional<Long> limit;
 
         private Optional<Long> offset;
+
+        private Optional<? extends QueryParamPagination> pagination = Optional.empty();
+
+        private Optional<String> startingAfter = Optional.empty();
 
         private Builder() {
           // force use of static builder() method
@@ -604,6 +852,7 @@ public class ListOrganizationsRequest {
          * `created_at` property, you can use `-created_at`.
          * If you don't use `+` or `-`, then `+` is implied.
          * Defaults to `-created_at`.
+         * Only the `created_at` orderings can be combined with `pagination=cursor`; see that parameter.
          */
         public Builder orderBy(String orderBy) {
             Utils.checkNotNull(orderBy, "orderBy");
@@ -621,10 +870,68 @@ public class ListOrganizationsRequest {
          * `created_at` property, you can use `-created_at`.
          * If you don't use `+` or `-`, then `+` is implied.
          * Defaults to `-created_at`.
+         * Only the `created_at` orderings can be combined with `pagination=cursor`; see that parameter.
          */
         public Builder orderBy(Optional<String> orderBy) {
             Utils.checkNotNull(orderBy, "orderBy");
             this.orderBy = orderBy;
+            return this;
+        }
+
+
+        /**
+         * Returns organizations matching every one of the given metadata filters. Repeat it once per filter;
+         * each
+         * value is a JSON object with these fields:
+         * 
+         * <p>- `scope` (required): `public` or `private`, the metadata to match against.
+         * - `key` (required): a case-sensitive, dot-separated path into the metadata, e.g. `billing.tier`.
+         * Escape a
+         * literal dot in a key as `\.` and a backslash as `\\`.
+         * - `match` (required): `exists` matches organizations holding the key. `equals` matches a scalar
+         * value or
+         * an array element, case-sensitively; `"250"` and `"true"` also match the JSON number and boolean.
+         * - `value`: required for `equals`; not allowed for `exists`.
+         * - `negate`: `true` inverts the filter. With `exists` it returns the organizations that do not hold
+         * the
+         * key. With `equals` it returns the organizations that hold the key with a different value.
+         * 
+         * <p>Other fields are rejected.
+         * 
+         * <p>With `metadata`, the response has no `total_count`, `offset` plus `limit` cannot exceed 1000, and
+         * `starting_after` requires `pagination=cursor`.
+         */
+        public Builder metadata(List<String> metadata) {
+            Utils.checkNotNull(metadata, "metadata");
+            this.metadata = Optional.ofNullable(metadata);
+            return this;
+        }
+
+        /**
+         * Returns organizations matching every one of the given metadata filters. Repeat it once per filter;
+         * each
+         * value is a JSON object with these fields:
+         * 
+         * <p>- `scope` (required): `public` or `private`, the metadata to match against.
+         * - `key` (required): a case-sensitive, dot-separated path into the metadata, e.g. `billing.tier`.
+         * Escape a
+         * literal dot in a key as `\.` and a backslash as `\\`.
+         * - `match` (required): `exists` matches organizations holding the key. `equals` matches a scalar
+         * value or
+         * an array element, case-sensitively; `"250"` and `"true"` also match the JSON number and boolean.
+         * - `value`: required for `equals`; not allowed for `exists`.
+         * - `negate`: `true` inverts the filter. With `exists` it returns the organizations that do not hold
+         * the
+         * key. With `equals` it returns the organizations that hold the key with a different value.
+         * 
+         * <p>Other fields are rejected.
+         * 
+         * <p>With `metadata`, the response has no `total_count`, `offset` plus `limit` cannot exceed 1000, and
+         * `starting_after` requires `pagination=cursor`.
+         */
+        public Builder metadata(Optional<? extends List<String>> metadata) {
+            Utils.checkNotNull(metadata, "metadata");
+            this.metadata = metadata;
             return this;
         }
 
@@ -672,6 +979,66 @@ public class ListOrganizationsRequest {
             return this;
         }
 
+
+        /**
+         * `cursor` pages by cursor, with any filter, including `metadata`. The response then has no
+         * `total_count`: `data` holds the organizations, and `cursor` is
+         * `{"starting_after": &lt;string or null&gt;, "ending_before": null, "has_next_page": <boolean>}`.
+         * Pass its `starting_after` back as `starting_after` for the next page, keeping every other parameter
+         * identical, and stop when `has_next_page` is `false`. Only forward paging is supported.
+         * 
+         * <p>**Requires ordering by `created_at`**: `order_by` omitted, or set to `created_at`, `+created_at` or
+         * `-created_at`. Any other `order_by` value is rejected with a 422, as is a non-zero `offset`.
+         * 
+         * <p>`offset` pages by offset, the default, and does not accept `starting_after`.
+         */
+        public Builder pagination(QueryParamPagination pagination) {
+            Utils.checkNotNull(pagination, "pagination");
+            this.pagination = Optional.ofNullable(pagination);
+            return this;
+        }
+
+        /**
+         * `cursor` pages by cursor, with any filter, including `metadata`. The response then has no
+         * `total_count`: `data` holds the organizations, and `cursor` is
+         * `{"starting_after": &lt;string or null&gt;, "ending_before": null, "has_next_page": <boolean>}`.
+         * Pass its `starting_after` back as `starting_after` for the next page, keeping every other parameter
+         * identical, and stop when `has_next_page` is `false`. Only forward paging is supported.
+         * 
+         * <p>**Requires ordering by `created_at`**: `order_by` omitted, or set to `created_at`, `+created_at` or
+         * `-created_at`. Any other `order_by` value is rejected with a 422, as is a non-zero `offset`.
+         * 
+         * <p>`offset` pages by offset, the default, and does not accept `starting_after`.
+         */
+        public Builder pagination(Optional<? extends QueryParamPagination> pagination) {
+            Utils.checkNotNull(pagination, "pagination");
+            this.pagination = pagination;
+            return this;
+        }
+
+
+        /**
+         * With `pagination=cursor`, the `cursor.starting_after` of the previous response: the `id` of the last
+         * organization on the previous page. Returns the organizations that follow it. An `id` that is not an
+         * organization of this instance is rejected with a 422.
+         */
+        public Builder startingAfter(String startingAfter) {
+            Utils.checkNotNull(startingAfter, "startingAfter");
+            this.startingAfter = Optional.ofNullable(startingAfter);
+            return this;
+        }
+
+        /**
+         * With `pagination=cursor`, the `cursor.starting_after` of the previous response: the `id` of the last
+         * organization on the previous page. Returns the organizations that follow it. An `id` that is not an
+         * organization of this instance is rejected with a 422.
+         */
+        public Builder startingAfter(Optional<String> startingAfter) {
+            Utils.checkNotNull(startingAfter, "startingAfter");
+            this.startingAfter = startingAfter;
+            return this;
+        }
+
         public ListOrganizationsRequest build() {
             if (orderBy == null) {
                 orderBy = _SINGLETON_VALUE_OrderBy.value();
@@ -686,7 +1053,8 @@ public class ListOrganizationsRequest {
             return new ListOrganizationsRequest(
                 includeMembersCount, includeMissingMemberWithElevatedPermissions, query,
                 userId, organizationId, orderBy,
-                limit, offset);
+                metadata, limit, offset,
+                pagination, startingAfter);
         }
 
 
