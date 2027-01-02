@@ -12,11 +12,7 @@ import java.lang.Override;
 import java.lang.String;
 import java.util.List;
 
-/**
- * Organizations
- * 
- * <p>A list of organizations
- */
+
 public class Organizations {
 
     @JsonProperty("data")

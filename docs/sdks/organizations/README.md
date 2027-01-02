@@ -24,6 +24,11 @@ Results can be paginated using the optional `limit` and `offset` query parameter
 The organizations are ordered by descending creation date.
 Most recent organizations will be returned first.
 
+To walk more than a few pages, pass `pagination=cursor` and page with `starting_after` rather than `offset`.
+A cursor page costs the same no matter how far into the list it sits, while a large `offset`
+has to walk and discard every row before it. Cursor pagination requires the `created_at` ordering,
+which is the default.
+
 ### Example Usage
 
 <!-- UsageSnippet language="java" operationID="ListOrganizations" method="get" path="/organizations" -->
@@ -31,10 +36,12 @@ Most recent organizations will be returned first.
 package hello.world;
 
 import com.clerk.backend_api.Clerk;
+import com.clerk.backend_api.models.components.*;
 import com.clerk.backend_api.models.errors.ClerkErrors;
 import com.clerk.backend_api.models.operations.ListOrganizationsRequest;
 import com.clerk.backend_api.models.operations.ListOrganizationsResponse;
 import java.lang.Exception;
+import java.lang.Object;
 
 public class Application {
 
@@ -51,8 +58,21 @@ public class Application {
                 .request(req)
                 .call();
 
-        if (res.organizations().isPresent()) {
-            System.out.println(res.organizations().get());
+        if (res.organizationsListOrCursorPage().isPresent()) {
+            OrganizationsListOrCursorPage unionValue = res.organizationsListOrCursorPage().get();
+            Object raw = unionValue.value();
+            if (raw instanceof Organizations) {
+                Organizations organizationsValue = (Organizations) raw;
+                // Handle organizations variant
+            } else if (raw instanceof OrganizationsWithoutTotalCount) {
+                OrganizationsWithoutTotalCount organizationsWithoutTotalCountValue = (OrganizationsWithoutTotalCount) raw;
+                // Handle organizationsWithoutTotalCount variant
+            } else if (raw instanceof OrganizationCursorPage) {
+                OrganizationCursorPage organizationCursorPageValue = (OrganizationCursorPage) raw;
+                // Handle organizationCursorPage variant
+            } else {
+                // Unknown or unsupported variant
+            }
         }
     }
 }

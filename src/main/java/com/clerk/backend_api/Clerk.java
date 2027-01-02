@@ -173,6 +173,9 @@ public class Clerk {
     private final Directories directories;
 
 
+    private final SigningKeys signingKeys;
+
+
     private final AdminPortalLinkTokens adminPortalLinkTokens;
 
     /**
@@ -396,6 +399,11 @@ public class Clerk {
 
     public Directories directories() {
         return directories;
+    }
+
+
+    public SigningKeys signingKeys() {
+        return signingKeys;
     }
 
 
@@ -627,6 +635,7 @@ public class Clerk {
         this.logs = new Logs(sdkConfiguration);
         this.scimDirectories = new ScimDirectories(sdkConfiguration);
         this.directories = new Directories(sdkConfiguration);
+        this.signingKeys = new SigningKeys(sdkConfiguration);
         this.adminPortalLinkTokens = new AdminPortalLinkTokens(sdkConfiguration);
         this.apiKeys = new APIKeys(sdkConfiguration);
         this.m2m = new M2m(sdkConfiguration);

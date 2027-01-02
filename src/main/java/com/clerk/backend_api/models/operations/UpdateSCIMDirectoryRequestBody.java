@@ -13,6 +13,7 @@ import java.lang.Boolean;
 import java.lang.Override;
 import java.lang.String;
 import java.lang.SuppressWarnings;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -63,6 +64,16 @@ public class UpdateSCIMDirectoryRequestBody {
     @JsonProperty("group_role_mapping_enabled")
     private Optional<Boolean> groupRoleMappingEnabled;
 
+    /**
+     * Custom attributes to map from the IdP to the user's profile via SCIM provisioning.
+     * Replaces the current list. A directory that has an enterprise connection shares the
+     * list with it, so the connection's custom attributes change too. Requires the custom
+     * attributes feature to be enabled for the instance.
+     */
+    @JsonInclude(Include.NON_ABSENT)
+    @JsonProperty("custom_attributes")
+    private Optional<? extends List<UpdateSCIMDirectoryCustomAttributes>> customAttributes;
+
     @JsonCreator
     public UpdateSCIMDirectoryRequestBody(
             @JsonProperty("name") Optional<String> name,
@@ -70,24 +81,28 @@ public class UpdateSCIMDirectoryRequestBody {
             @JsonProperty("paused") Optional<Boolean> paused,
             @JsonProperty("provider") Optional<String> provider,
             @JsonProperty("attribute_mapping") Optional<? extends Map<String, String>> attributeMapping,
-            @JsonProperty("group_role_mapping_enabled") Optional<Boolean> groupRoleMappingEnabled) {
+            @JsonProperty("group_role_mapping_enabled") Optional<Boolean> groupRoleMappingEnabled,
+            @JsonProperty("custom_attributes") Optional<? extends List<UpdateSCIMDirectoryCustomAttributes>> customAttributes) {
         Utils.checkNotNull(name, "name");
         Utils.checkNotNull(enabled, "enabled");
         Utils.checkNotNull(paused, "paused");
         Utils.checkNotNull(provider, "provider");
         Utils.checkNotNull(attributeMapping, "attributeMapping");
         Utils.checkNotNull(groupRoleMappingEnabled, "groupRoleMappingEnabled");
+        Utils.checkNotNull(customAttributes, "customAttributes");
         this.name = name;
         this.enabled = enabled;
         this.paused = paused;
         this.provider = provider;
         this.attributeMapping = attributeMapping;
         this.groupRoleMappingEnabled = groupRoleMappingEnabled;
+        this.customAttributes = customAttributes;
     }
     
     public UpdateSCIMDirectoryRequestBody() {
         this(Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.empty(), Optional.empty());
+            Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty());
     }
 
     /**
@@ -140,6 +155,18 @@ public class UpdateSCIMDirectoryRequestBody {
     @JsonIgnore
     public Optional<Boolean> groupRoleMappingEnabled() {
         return groupRoleMappingEnabled;
+    }
+
+    /**
+     * Custom attributes to map from the IdP to the user's profile via SCIM provisioning.
+     * Replaces the current list. A directory that has an enterprise connection shares the
+     * list with it, so the connection's custom attributes change too. Requires the custom
+     * attributes feature to be enabled for the instance.
+     */
+    @SuppressWarnings("unchecked")
+    @JsonIgnore
+    public Optional<List<UpdateSCIMDirectoryCustomAttributes>> customAttributes() {
+        return (Optional<List<UpdateSCIMDirectoryCustomAttributes>>) customAttributes;
     }
 
     public static Builder builder() {
@@ -267,6 +294,31 @@ public class UpdateSCIMDirectoryRequestBody {
         return this;
     }
 
+    /**
+     * Custom attributes to map from the IdP to the user's profile via SCIM provisioning.
+     * Replaces the current list. A directory that has an enterprise connection shares the
+     * list with it, so the connection's custom attributes change too. Requires the custom
+     * attributes feature to be enabled for the instance.
+     */
+    public UpdateSCIMDirectoryRequestBody withCustomAttributes(List<UpdateSCIMDirectoryCustomAttributes> customAttributes) {
+        Utils.checkNotNull(customAttributes, "customAttributes");
+        this.customAttributes = Optional.ofNullable(customAttributes);
+        return this;
+    }
+
+
+    /**
+     * Custom attributes to map from the IdP to the user's profile via SCIM provisioning.
+     * Replaces the current list. A directory that has an enterprise connection shares the
+     * list with it, so the connection's custom attributes change too. Requires the custom
+     * attributes feature to be enabled for the instance.
+     */
+    public UpdateSCIMDirectoryRequestBody withCustomAttributes(Optional<? extends List<UpdateSCIMDirectoryCustomAttributes>> customAttributes) {
+        Utils.checkNotNull(customAttributes, "customAttributes");
+        this.customAttributes = customAttributes;
+        return this;
+    }
+
     @Override
     public boolean equals(java.lang.Object o) {
         if (this == o) {
@@ -282,14 +334,16 @@ public class UpdateSCIMDirectoryRequestBody {
             Utils.enhancedDeepEquals(this.paused, other.paused) &&
             Utils.enhancedDeepEquals(this.provider, other.provider) &&
             Utils.enhancedDeepEquals(this.attributeMapping, other.attributeMapping) &&
-            Utils.enhancedDeepEquals(this.groupRoleMappingEnabled, other.groupRoleMappingEnabled);
+            Utils.enhancedDeepEquals(this.groupRoleMappingEnabled, other.groupRoleMappingEnabled) &&
+            Utils.enhancedDeepEquals(this.customAttributes, other.customAttributes);
     }
     
     @Override
     public int hashCode() {
         return Utils.enhancedHash(
             name, enabled, paused,
-            provider, attributeMapping, groupRoleMappingEnabled);
+            provider, attributeMapping, groupRoleMappingEnabled,
+            customAttributes);
     }
     
     @Override
@@ -300,7 +354,8 @@ public class UpdateSCIMDirectoryRequestBody {
                 "paused", paused,
                 "provider", provider,
                 "attributeMapping", attributeMapping,
-                "groupRoleMappingEnabled", groupRoleMappingEnabled);
+                "groupRoleMappingEnabled", groupRoleMappingEnabled,
+                "customAttributes", customAttributes);
     }
 
     @SuppressWarnings("UnusedReturnValue")
@@ -317,6 +372,8 @@ public class UpdateSCIMDirectoryRequestBody {
         private Optional<? extends Map<String, String>> attributeMapping = Optional.empty();
 
         private Optional<Boolean> groupRoleMappingEnabled = Optional.empty();
+
+        private Optional<? extends List<UpdateSCIMDirectoryCustomAttributes>> customAttributes = Optional.empty();
 
         private Builder() {
           // force use of static builder() method
@@ -442,11 +499,37 @@ public class UpdateSCIMDirectoryRequestBody {
             return this;
         }
 
+
+        /**
+         * Custom attributes to map from the IdP to the user's profile via SCIM provisioning.
+         * Replaces the current list. A directory that has an enterprise connection shares the
+         * list with it, so the connection's custom attributes change too. Requires the custom
+         * attributes feature to be enabled for the instance.
+         */
+        public Builder customAttributes(List<UpdateSCIMDirectoryCustomAttributes> customAttributes) {
+            Utils.checkNotNull(customAttributes, "customAttributes");
+            this.customAttributes = Optional.ofNullable(customAttributes);
+            return this;
+        }
+
+        /**
+         * Custom attributes to map from the IdP to the user's profile via SCIM provisioning.
+         * Replaces the current list. A directory that has an enterprise connection shares the
+         * list with it, so the connection's custom attributes change too. Requires the custom
+         * attributes feature to be enabled for the instance.
+         */
+        public Builder customAttributes(Optional<? extends List<UpdateSCIMDirectoryCustomAttributes>> customAttributes) {
+            Utils.checkNotNull(customAttributes, "customAttributes");
+            this.customAttributes = customAttributes;
+            return this;
+        }
+
         public UpdateSCIMDirectoryRequestBody build() {
 
             return new UpdateSCIMDirectoryRequestBody(
                 name, enabled, paused,
-                provider, attributeMapping, groupRoleMappingEnabled);
+                provider, attributeMapping, groupRoleMappingEnabled,
+                customAttributes);
         }
 
     }
